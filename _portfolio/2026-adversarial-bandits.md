@@ -1,6 +1,6 @@
 ---
 title: "Adversarial Multi-objective Bandits"
-excerpt: "<i>Georgia Tech, 2026 — arXiv:2609.23092</i>"
+excerpt: "<i>Georgia Tech, 2026 — ICLR 2027</i>"
 collection: portfolio
 area: ml
 date: 2026-09-19

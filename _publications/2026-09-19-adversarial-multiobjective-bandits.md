@@ -4,9 +4,11 @@ collection: publications
 permalink: /publication/2026-adversarial-multiobjective-bandits/
 excerpt: 'In adversarial multi-objective bandits, an easier coordinate cannot lower the worst-case order of Pareto regret when the learner does not know which coordinate it is. We prove a minimax lower bound and match it with Poly-INF and an adaptive reward-doubling variant.'
 date: 2026-09-19
-venue: 'arXiv preprint arXiv:2609.23092'
+venue: 'International Conference on Learning Representations (ICLR)'
+# Accepted Dec 17, 2026; date stays the arXiv date, year is the conference year.
+year: 2027
 paperurl: 'https://arxiv.org/abs/2609.23092'
-citation: '<b>Changkun Guan</b>, Mengfan Xu. &quot;The Role of Coordinates in Pareto Regret for Adversarial Multi-Objective Bandits.&quot; <i>arXiv preprint arXiv:2609.23092</i>, 2026.'
+citation: '<b>Changkun Guan</b>, Mengfan Xu. &quot;The Role of Coordinates in Pareto Regret for Adversarial Multi-Objective Bandits.&quot; <i>International Conference on Learning Representations (ICLR)</i>, 2027.'
 ---
 
 In adversarial multi-objective bandits, each arm's reward is a vector chosen by an adversary, and performance is measured by Pareto regret. Measure how easy a coordinate is by the smallest cumulative loss of any arm on it. Earlier work suggested that an easier coordinate can reduce Pareto regret. In practice, though, the learner may not know which coordinate is the easy one.
