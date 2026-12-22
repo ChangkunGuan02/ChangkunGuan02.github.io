@@ -23,8 +23,10 @@ My recent work includes the [Proxy Benders Decomposition](https://arxiv.org/abs/
 News
 ------
 * **Dec 2026** — Two papers accepted to ICLR 2027: [*The Role of Coordinates in Pareto Regret for Adversarial Multi-Objective Bandits*](https://arxiv.org/abs/2609.23092) (with Mengfan Xu) and [*Match the Canvas, Not Just the Answer: Predictability-Aware SFT for Diffusion Language Models*](https://arxiv.org/abs/2610.18001) (with Miao Li, Hanyang Jiang, Pascal Van Hentenryck, and others)!
+* **Oct 2026** — Our paper [*DecompGym: Benchmarking LLM Agents on Designing Decomposition Algorithms*](https://arxiv.org/abs/2610.38175) (with Sikai Cheng, Tinghan Ye, Arnaud Deza, Xiaonan Qi, Miao Li, and Litong Liu) is on arXiv!
 * **Oct 2026** — Our paper [*OPTAgent: From Standalone Solvers to Deployment-Aware Solver Ecosystems*](https://neurips.cc/virtual/2026/171719) (co-first author, with Hanyang Jiang, Miao Li, Danlin Li, Sikai Cheng, Pascal Van Hentenryck, and Russell Bent) was accepted to the NeurIPS 2026 Workshop on ML&times;OR!
 * **Oct 2026** — Our paper [*Match the Canvas, Not Just the Answer: Predictability-Aware SFT for Diffusion Language Models*](https://arxiv.org/abs/2610.18001) (with Miao Li, Hanyang Jiang, Pascal Van Hentenryck, and others) is on arXiv!
+* **Sep 2026** — [*SkillsBench*](https://arxiv.org/abs/2602.12670), the community benchmark for LLM agent skills that I co-authored, was accepted to the NeurIPS 2026 Evaluations and Datasets Track!
 * **Sep 2026** — Our paper [*The Role of Coordinates in Pareto Regret for Adversarial Multi-Objective Bandits*](https://arxiv.org/abs/2609.23092) (with Mengfan Xu) is on arXiv!
 * **Jul 2026** — Our paper [*End-to-End Supply Chain Planning in the Paper Industry Via Column Generation and Benders Decomposition*](https://arxiv.org/abs/2607.16618) (with Amira Hijazi and Pascal Van Hentenryck) is on arXiv!
 * **Jul 2026** — Our paper [*Optimal Combinatorial Testing with Constraints: The Balancing Act*](https://arxiv.org/abs/2607.17083) (with Thiago Serra, Hunter Gehman, Sumit Dhar, Mikey Ferguson, John Hooker, and Marcel Schoppers) is on arXiv!

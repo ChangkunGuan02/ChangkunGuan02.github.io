@@ -14,12 +14,13 @@ redirect_from:
 <p class="research-intro">I work at the intersection of <strong>optimization</strong> and <strong>machine learning</strong>.</p>
 
 <div class="research-venn-wrap">
-  <svg viewBox="0 0 700 380" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Research map: Optimization, Machine Learning, and their intersection">
-    <circle data-region="optimization" cx="260" cy="190" r="150" class="venn-circle venn-opt" tabindex="0" role="button" aria-pressed="false" aria-label="Show Optimization papers"/>
+  <svg viewBox="0 0 700 380" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Research map: Mathematical Optimization, Machine Learning, and their intersection">
+    <circle data-region="optimization" cx="260" cy="190" r="150" class="venn-circle venn-opt" tabindex="0" role="button" aria-pressed="false" aria-label="Show Mathematical Optimization papers"/>
     <circle data-region="ml" cx="440" cy="190" r="150" class="venn-circle venn-ml" tabindex="0" role="button" aria-pressed="false" aria-label="Show Machine Learning papers"/>
     <path d="M350,70 A150,150 0 0,1 350,310 A150,150 0 0,1 350,70 Z" class="venn-lens-mask" pointer-events="none" aria-hidden="true"/>
     <path data-region="mlxopt" d="M350,70 A150,150 0 0,1 350,310 A150,150 0 0,1 350,70 Z" class="venn-lens" tabindex="0" role="button" aria-pressed="false" aria-label="Show ML &times; OR papers"/>
-    <text x="185" y="197" class="venn-label" pointer-events="none">Optimization</text>
+    <text x="190" y="186" class="venn-label" pointer-events="none">Mathematical</text>
+    <text x="190" y="208" class="venn-label" pointer-events="none">Optimization</text>
     <text x="515" y="186" class="venn-label" pointer-events="none">Machine</text>
     <text x="515" y="208" class="venn-label" pointer-events="none">Learning</text>
     <text x="350" y="197" class="venn-label venn-label-mix" pointer-events="none">ML &times; OR</text>
@@ -31,7 +32,7 @@ redirect_from:
 <div class="research-grid" id="research-grid">
   {% for p in projects %}{% unless p.area == "legacy" %}
   <a class="research-card" data-area="{{ p.area }}" href="{{ base_path }}{{ p.url }}">
-    <span class="research-chip research-chip-{{ p.area }}">{% if p.area == "optimization" %}Optimization{% elsif p.area == "ml" %}Machine Learning{% else %}ML &times; OR{% endif %}</span>
+    <span class="research-chip research-chip-{{ p.area }}">{% if p.area == "optimization" %}Mathematical Optimization{% elsif p.area == "ml" %}Machine Learning{% else %}ML &times; OR{% endif %}</span>
     <h3 class="research-card-title">{{ p.title }}</h3>
     <p class="research-card-meta">{{ p.excerpt | markdownify | remove: "<p>" | remove: "</p>" }}</p>
   </a>
@@ -120,7 +121,7 @@ svg.has-active .venn-lens { animation: none; }
   var status = document.getElementById('venn-status');
   var statusText = document.getElementById('venn-status-text');
   var clearBtn = document.getElementById('venn-clear');
-  var LABELS = { optimization: 'Showing Optimization papers.',
+  var LABELS = { optimization: 'Showing Mathematical Optimization papers.',
                  ml: 'Showing Machine Learning papers.',
                  mlxopt: 'Showing ML \u00d7 OR papers.' };
   var pinned = null;

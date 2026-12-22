@@ -148,4 +148,15 @@ h1, h2, h3, h4 {
   .cv-bullets { font-size: 0.9em; line-height: 1.45; }
   .cv-bullets li { margin-bottom: 0.3em; }
   .cv-line { font-size: 0.9em; line-height: 1.45; margin-bottom: 0.3em; }
+  .cv-interests { font-size: 0.9em; line-height: 1.45; margin-bottom: 0; }
+  /* Right column: venue on top, [link] right below it */
+  .cv-main { flex: 1 1 auto; min-width: 0; }
+  .cv-side { flex: 0 0 auto; max-width: 40%; text-align: right; font-size: 0.92em; }
+  .cv-side a { text-decoration: none; }
+  .cv-venue { font-weight: 700; }
+  .cv-status { font-weight: 400; color: #595959; }
+  .cv-note { font-weight: 700; font-style: italic; }
+  .cv-numbered { counter-reset: cv-item; }
+  .cv-numbered .cv-entry { counter-increment: cv-item; position: relative; padding-left: 1.6em; display: flex; justify-content: space-between; gap: 1em; }
+  .cv-numbered .cv-entry::before { content: counter(cv-item) "."; position: absolute; left: 0; font-weight: 700; color: $gt-navy; }
 }

@@ -1,6 +1,6 @@
 ---
 title: "SkillsBench: Benchmarking LLM Agent Skills"
-excerpt: "<i>Community benchmark, 2026 — arXiv:2602.12670</i>"
+excerpt: "<i>Community benchmark, 2026 — NeurIPS 2026 Evaluations and Datasets Track</i>"
 collection: portfolio
 area: ml
 date: 2026-02-13

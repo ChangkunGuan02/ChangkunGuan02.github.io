@@ -1,0 +1,180 @@
+%-------------------------
+% Source of files/cv.pdf (one-page CV in Jake's Resume template)
+% Template: Jake Gutierrez, based off of https://github.com/sb2nov/resume
+% License : MIT
+% Build   : python3 _cv/build_pdf.py. Keep _includes/cv-body.html (the /cv/ page) in sync.
+%------------------------
+
+\RequirePackage{fix-cm} % allows the 9.5pt paper entries
+\documentclass[letterpaper,11pt]{article}
+
+\usepackage{latexsym}
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage{marvosym}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{verbatim}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+\input{glyphtounicode}
+
+\pagestyle{fancy}
+\fancyhf{} % clear all header and footer fields
+\fancyfoot{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% Adjust margins
+\addtolength{\oddsidemargin}{-0.5in}
+\addtolength{\evensidemargin}{-0.5in}
+\addtolength{\textwidth}{1in}
+\addtolength{\topmargin}{-.5in}
+\addtolength{\textheight}{1.0in}
+
+\urlstyle{same}
+
+\raggedbottom
+\raggedright
+\setlength{\tabcolsep}{0in}
+
+% Sections formatting
+\titleformat{\section}{
+  \vspace{-4pt}\scshape\raggedright\large
+}{}{0em}{}[\color{black}\titlerule \vspace{-5pt}]
+
+\titlespacing*{\section}{0pt}{10pt}{10pt} % a little tighter than the template, to stay on one page
+
+% Ensure that generate pdf is machine readable/ATS parsable
+\pdfgentounicode=1
+
+%-------------------------
+% Custom commands
+\newcommand{\resumeSubheading}[5]{
+  \vspace{-2pt}\item
+    \begin{tabular*}{\dimexpr\textwidth-0.15in\relax}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & #2 \\
+      \textit{\small#3} & \textit{\small #4} \\
+      \if\relax\detokenize{#5}\relax\else {\small#5} & \\ \fi
+    \end{tabular*}\vspace{-7pt}
+}
+\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}]}
+\newcommand{\resumeSubHeadingListEnd}{\end{itemize}\vspace{1pt}}
+
+% Numbered papers, with the venue in a right column
+\newcommand{\paperListStart}{\begin{enumerate}[leftmargin=0.33in, label=\fontsize{9.5}{11.3}\selectfont\textbf{\arabic*.}, itemsep=3pt, parsep=0pt, topsep=2pt]}
+\newcommand{\paperListEnd}{\end{enumerate}\vspace{-1pt}}
+\newcommand{\papersize}{\fontsize{9.5}{11.3}\selectfont}
+\newlength{\venuewidth}
+% Right column of every paper: venue on top, blue clickable [link] below
+\newcommand{\venuebox}[2]{\begin{minipage}[t]{\venuewidth}\raggedleft #1 \\ \lk{https://#2}{[link]}\strut\end{minipage}}
+% \paper{title}{authors}{venue}{url}      : title fits on one line, authors beside the link
+% \paperlong{title}{authors}{venue}{url}  : title takes two lines, authors use the full width below
+\newcommand{\paper}[4]{\item \papersize\settowidth{\venuewidth}{#3}%
+  \begin{minipage}[t]{\dimexpr\linewidth-\venuewidth-0.1in\relax}\raggedright\textbf{#1} \\ #2\strut\end{minipage}\hfill\venuebox{#3}{#4}}
+\newcommand{\paperlong}[4]{\item \papersize\settowidth{\venuewidth}{#3}%
+  \begin{minipage}[t]{\dimexpr\linewidth-\venuewidth-0.1in\relax}\raggedright\textbf{#1}\strut\end{minipage}\hfill\venuebox{#3}{#4} \\ #2}
+\definecolor{linkblue}{rgb}{0.067,0.333,0.8}
+\newcommand{\lk}[2]{\href{#1}{\textcolor{linkblue}{#2}}} % all links are blue
+\newcommand{\me}{\textbf{C. Guan}}
+\newcommand{\sep}{$\cdot$ }
+\newcommand{\authnote}[1]{\mbox{\textbf{\textit{(#1)}}}} % author-order note, right after the author list
+
+%-------------------------------------------
+\begin{document}
+
+%----------HEADING----------
+\begin{center}
+    \textbf{\Huge \scshape Changkun Guan} \\ \vspace{3pt}
+    \small Ph.D. Student in Operations Research, Georgia Institute of Technology, Atlanta, GA \\ \vspace{1pt}
+    \lk{mailto:cguan62@gatech.edu}{cguan62@gatech.edu} $|$
+    \lk{https://changkunguan02.github.io}{changkunguan02.github.io} $|$
+    \lk{https://scholar.google.com/citations?user=iMmlvAQAAAAJ}{Google Scholar} \\ \vspace{3pt}
+    \textbf{Research interests:} machine learning for optimization, LLM agents, large-scale optimization, multi-objective bandits
+\end{center}\vspace{0pt}
+
+%-----------EDUCATION-----------
+\section{Education}
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {Georgia Institute of Technology}{2024 -- Present}
+      {Ph.D. in Operations Research, Optimization Track}{GPA: 4.0/4.0}
+      {Doctoral Minor in Mathematics \sep Advisor: Pascal Van Hentenryck}
+    \resumeSubheading
+      {Bucknell University}{2020 -- 2024}
+      {B.S. in Applied Mathematics \& B.A. in Computer Science}{Summa Cum Laude \sep GPA: 3.91/4.0}
+      {}
+  \resumeSubHeadingListEnd
+
+%-----------PUBLICATIONS-----------
+\section{Publications}
+  \paperListStart
+    \paper{The Role of Coordinates in Pareto Regret for Adversarial Multi-Objective Bandits}
+      {\me, M. Xu.}
+      {\textbf{ICLR 2027}}{arxiv.org/abs/2609.23092}
+    \paperlong{Match the Canvas, Not Just the Answer: Predictability-Aware SFT for Diffusion Language~Models}
+      {M. Li, H. Jiang, H. Fu, B. Huang, Y. Liu, Y. Cai, \me, Z. Chen, J. Lu, M.~A.~Boateng, P.~Van~Hentenryck.}
+      {\textbf{ICLR 2027}}{arxiv.org/abs/2610.18001}
+    \paperlong{OPTAgent: From Standalone Solvers to Deployment-Aware Solver~Ecosystems}
+      {H. Jiang*, \textbf{C. Guan*}, M. Li*, D. Li, S. Cheng, P.~Van~Hentenryck, R. Bent. \authnote{*equal contribution}}
+      {\textbf{NeurIPS 2026 ML$\times$OR Workshop}}{neurips.cc/virtual/2026/171719}
+    \paperlong{Deep Learning-Driven Contextual Stochastic Optimization for Real-Time~Order~Fulfillment}
+      {T. Ye, S. Tong, \me, B. Basciftci, P.~Van~Hentenryck.}
+      {\textbf{NeurIPS 2025 ML$\times$OR Workshop}}{openreview.net/forum?id=uhF4sYW6Nd}
+    \paperlong{Crouzeix's Conjecture, Compressions of Shifts, and Classes of Nilpotent~Matrices}
+      {K. Bickel, G. Corbett, A. Glenning, \me, M. Vollmayr-Lee. \authnote{authors in alphabetical order}}
+      {\textbf{Concrete Operators 2024}}{doi.org/10.1515/conop-2024-0004}
+  \paperListEnd
+
+%-----------PREPRINTS-----------
+\section{Preprints}
+  \paperListStart
+    \paper{The Proxy Benders Decomposition}
+      {\me, E. M. Er Raqabi, M. Tanneau, P.~Van~Hentenryck.}
+      {Under review}{arxiv.org/abs/2606.07403}
+    \paperlong{End-to-End Supply Chain Planning in the Paper Industry Via Column Generation and~Benders~Decomposition}
+      {\me, A. Hijazi, P.~Van~Hentenryck.}
+      {Under review}{arxiv.org/abs/2607.16618}
+    \paperlong{Learning Optimization Proxies for Sequential Contextual Stochastic Programs: An~Order~Fulfillment Application}
+      {T. Ye, S. Tong, \me, B. Basciftci, P.~Van~Hentenryck.}
+      {M\&SOM, major revision}{arxiv.org/abs/2606.25362}
+    \paper{Optimal Combinatorial Testing with Constraints: The Balancing Act}
+      {T. Serra, \me, H. Gehman, S. Dhar, M. Ferguson, J. Hooker, M. Schoppers.}
+      {Under review}{arxiv.org/abs/2607.17083}
+    \paper{Are Stochastic Multi-objective Bandits Harder than Single-objective Bandits?}
+      {\me, M. Xu.}
+      {arXiv preprint}{arxiv.org/abs/2604.07096}
+  \paperListEnd
+
+%-----------OPEN SOURCE-----------
+\section{Open-Source Contributions}
+  \paperListStart
+    \paper{SkillsBench\mdseries, open benchmark contributor}
+      {A benchmark of how well agent skills work across diverse tasks}
+      {\textbf{NeurIPS 2026 Evaluations and Datasets Track}}{arxiv.org/abs/2602.12670}
+  \paperListEnd
+
+%-----------AWARDS-----------
+\section{Awards \& Honors}
+ \begin{itemize}[leftmargin=0.15in, label={}, topsep=3pt]
+    \small{\item{
+     \textbf{Pi Mu Epsilon Society Prize} (2024), Department of Mathematics, one recipient per graduating class \\
+     \textbf{INFORMS Undergraduate Scholarship} (2023), one of 7 recipients \\
+     \textbf{Professor George Morris Philips Prize} (2020), Department of Mathematics, one recipient per first-year class \\
+     \textbf{Mathematics Scholarship} (\$40,000), Bucknell University, 2020 -- 2024
+    }}
+ \end{itemize}\vspace{-3pt}
+
+%-----------SKILLS-----------
+\section{Skills}
+ \begin{itemize}[leftmargin=0.15in, label={}, topsep=3pt]
+    \small{\item{
+     \textbf{Optimization}{: integer, combinatorial and stochastic optimization, Gurobi} \\
+     \textbf{Machine learning}{: deep learning for decision making, learning to optimize} \\
+     \textbf{Programming}{: Python, PyTorch, R, Java, Mathematica} \sep \textbf{Languages}{: English, Mandarin Chinese}
+    }}
+ \end{itemize}\vspace{-3pt}
+
+\end{document}
