@@ -8,17 +8,16 @@ redirect_from:
   - /about.html
 ---
 
-I am a Ph.D. student in **Operations Research** at the [H. Milton Stewart School of Industrial and Systems Engineering (ISyE)](https://www.isye.gatech.edu/), Georgia Institute of Technology. Before joining Georgia Tech, I received my B.S. in Applied Mathematics (Honors, Concentration in Statistics) and B.A. in Computer Science from [Bucknell University](https://www.bucknell.edu/), graduating **Summa Cum Laude**.
+I am a Ph.D. student in **Operations Research** at the [H. Milton Stewart School of Industrial and Systems Engineering (ISyE)](https://www.isye.gatech.edu/), Georgia Institute of Technology, advised by [Pascal Van Hentenryck](https://sites.gatech.edu/pascal-van-hentenryck/). Before joining Georgia Tech, I received my B.S. in Applied Mathematics (Honors, Concentration in Statistics) and B.A. in Computer Science from [Bucknell University](https://www.bucknell.edu/), graduating **Summa Cum Laude**.
 
 My research sits at the intersection of **optimization** and **machine learning**, with a focus on:
 
-- **Combinatorial optimization and integer programming** — exact methods, decomposition, heuristics, and metaheuristics for hard discrete problems
-- **Machine learning for operations research** — optimization proxies for decomposition methods, and learning-based contextual stochastic optimization for real-time, large-scale decision making
-- **Online learning and bandits** — Pareto-regret bounds for stochastic and adversarial multi-objective bandits
-- **Covering arrays and combinatorial interaction testing** — structure of optimal solutions under constraints
-- **Matrix analysis** — numerical ranges and Crouzeix's conjecture
+- **Machine learning for optimization** — learned proxies that speed up large optimization problems: the [Proxy Benders Decomposition](https://arxiv.org/abs/2606.07403) and [real-time order fulfillment](https://arxiv.org/abs/2606.25362)
+- **LLM agents** — agents that build and choose optimization solvers, and benchmarks that test them: [DecompGym](https://arxiv.org/abs/2610.38175), [OPTAgent](https://neurips.cc/virtual/2026/171719) (NeurIPS 2026 ML&times;OR Workshop), and [SkillsBench](https://arxiv.org/abs/2602.12670) (NeurIPS 2026 Evaluations and Datasets Track)
+- **Large-scale optimization** — column generation, Benders decomposition, and integer programming: [end-to-end supply chain planning in the paper industry](https://arxiv.org/abs/2607.16618)
+- **Multi-objective bandits** — Pareto-regret bounds in the [stochastic](https://arxiv.org/abs/2604.07096) and [adversarial](https://arxiv.org/abs/2609.23092) (ICLR 2027) settings
 
-My recent work includes the [Proxy Benders Decomposition](https://arxiv.org/abs/2606.07403), which replaces Benders subproblem optimization with certified optimization proxies; [end-to-end supply chain planning in the paper industry](https://arxiv.org/abs/2607.16618) via column generation and Benders decomposition; Pareto-regret bounds for [stochastic](https://arxiv.org/abs/2604.07096) and [adversarial](https://arxiv.org/abs/2609.23092) (ICLR 2027) multi-objective bandits; [learning optimization proxies for real-time order fulfillment](https://arxiv.org/abs/2606.25362); and [OPTAgent](https://neurips.cc/virtual/2026/171719), which uses LLM agents to synthesize solver-selection policies (NeurIPS 2026 ML&times;OR Workshop). See my [publications](/publications/) and [research projects](/research/) for details.
+I also work on [fine-tuning diffusion language models](https://arxiv.org/abs/2610.18001) (ICLR 2027), and have worked on [combinatorial testing](https://arxiv.org/abs/2607.17083) and [Crouzeix's conjecture](https://doi.org/10.1515/conop-2024-0004) in matrix analysis. See my [publications](/publications/) and [research projects](/research/) for details.
 
 News
 ------
@@ -27,6 +26,10 @@ News
 * **Oct 2026** — Our paper [*OPTAgent: From Standalone Solvers to Deployment-Aware Solver Ecosystems*](https://neurips.cc/virtual/2026/171719) (co-first author, with Hanyang Jiang, Miao Li, Danlin Li, Sikai Cheng, Pascal Van Hentenryck, and Russell Bent) was accepted to the NeurIPS 2026 Workshop on ML&times;OR!
 * **Oct 2026** — Our paper [*Match the Canvas, Not Just the Answer: Predictability-Aware SFT for Diffusion Language Models*](https://arxiv.org/abs/2610.18001) (with Miao Li, Hanyang Jiang, Pascal Van Hentenryck, and others) is on arXiv!
 * **Sep 2026** — [*SkillsBench*](https://arxiv.org/abs/2602.12670), the community benchmark for LLM agent skills that I co-authored, was accepted to the NeurIPS 2026 Evaluations and Datasets Track!
+
+<details class="news-older" markdown="1">
+<summary>Earlier news</summary>
+
 * **Sep 2026** — Our paper [*The Role of Coordinates in Pareto Regret for Adversarial Multi-Objective Bandits*](https://arxiv.org/abs/2609.23092) (with Mengfan Xu) is on arXiv!
 * **Jul 2026** — Our paper [*End-to-End Supply Chain Planning in the Paper Industry Via Column Generation and Benders Decomposition*](https://arxiv.org/abs/2607.16618) (with Amira Hijazi and Pascal Van Hentenryck) is on arXiv!
 * **Jul 2026** — Our paper [*Optimal Combinatorial Testing with Constraints: The Balancing Act*](https://arxiv.org/abs/2607.17083) (with Thiago Serra, Hunter Gehman, Sumit Dhar, Mikey Ferguson, John Hooker, and Marcel Schoppers) is on arXiv!
@@ -42,3 +45,5 @@ News
 * **Sep 2023** — Received the **INFORMS Undergraduate Scholarship** and was inducted into the Tri-Alpha first-generation honor society.
 * **May 2023** — Inducted into the Pi Mu Epsilon (mathematics) and Omega Rho (operations research) honor societies.
 * **Jan 2023** — Presented our research on Crouzeix's conjecture at the **Joint Mathematics Meetings (JMM) 2023** in Boston.
+
+</details>

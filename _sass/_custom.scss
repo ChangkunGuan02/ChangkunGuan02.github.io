@@ -97,6 +97,14 @@ h1, h2, h3, h4 {
   margin-bottom: 0.35em;
 }
 
+/* Older news on the home page, folded by default */
+.news-older summary {
+  cursor: pointer;
+  color: $gt-blue;
+  font-weight: 700;
+  margin-bottom: 0.75em;
+}
+
 /* Publication citations: muted, no label */
 .archive__item-citation {
   font-size: 0.8em;
