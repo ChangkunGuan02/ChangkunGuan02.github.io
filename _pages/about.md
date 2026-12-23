@@ -13,11 +13,11 @@ I am a Ph.D. student in **Operations Research** at the [H. Milton Stewart School
 My research sits at the intersection of **optimization** and **machine learning**, with a focus on:
 
 - **Machine learning for optimization** — learned proxies that speed up large optimization problems: the [Proxy Benders Decomposition](https://arxiv.org/abs/2606.07403) and [real-time order fulfillment](https://arxiv.org/abs/2606.25362)
-- **LLM agents** — agents that build and choose optimization solvers, and benchmarks that test them: [DecompGym](https://arxiv.org/abs/2610.38175), [OPTAgent](https://neurips.cc/virtual/2026/171719) (NeurIPS 2026 ML&times;OR Workshop), and [SkillsBench](https://arxiv.org/abs/2602.12670) (NeurIPS 2026 Evaluations and Datasets Track)
+- **LLM agents** — agents that build and choose optimization solvers, and benchmarks that test them: [DecompGym](https://arxiv.org/abs/2610.38175), [OPTAgent](https://neurips.cc/virtual/2026/171719), and [SkillsBench](https://openreview.net/pdf?id=Utmr8dZbrt)
 - **Large-scale optimization** — column generation, Benders decomposition, and integer programming: [end-to-end supply chain planning in the paper industry](https://arxiv.org/abs/2607.16618)
-- **Multi-objective bandits** — Pareto-regret bounds in the [stochastic](https://arxiv.org/abs/2604.07096) and [adversarial](https://arxiv.org/abs/2609.23092) (ICLR 2027) settings
+- **Multi-objective bandits** — Pareto-regret bounds in the [stochastic](https://arxiv.org/abs/2604.07096) and [adversarial](https://arxiv.org/abs/2609.23092) settings
 
-I also work on [fine-tuning diffusion language models](https://arxiv.org/abs/2610.18001) (ICLR 2027), and have worked on [combinatorial testing](https://arxiv.org/abs/2607.17083) and [Crouzeix's conjecture](https://doi.org/10.1515/conop-2024-0004) in matrix analysis. See my [publications](/publications/) and [research projects](/research/) for details.
+I also work on [fine-tuning diffusion language models](https://arxiv.org/abs/2610.18001), and have worked on [combinatorial testing](https://arxiv.org/abs/2607.17083) and [Crouzeix's conjecture](https://doi.org/10.1515/conop-2024-0004) in matrix analysis. See my [publications](/publications/) and [research projects](/research/) for details.
 
 News
 ------
@@ -25,7 +25,7 @@ News
 * **Oct 2026** — Our paper [*DecompGym: Benchmarking LLM Agents on Designing Decomposition Algorithms*](https://arxiv.org/abs/2610.38175) (with Sikai Cheng, Tinghan Ye, Arnaud Deza, Xiaonan Qi, Miao Li, and Litong Liu) is on arXiv!
 * **Oct 2026** — Our paper [*OPTAgent: From Standalone Solvers to Deployment-Aware Solver Ecosystems*](https://neurips.cc/virtual/2026/171719) (co-first author, with Hanyang Jiang, Miao Li, Danlin Li, Sikai Cheng, Pascal Van Hentenryck, and Russell Bent) was accepted to the NeurIPS 2026 Workshop on ML&times;OR!
 * **Oct 2026** — Our paper [*Match the Canvas, Not Just the Answer: Predictability-Aware SFT for Diffusion Language Models*](https://arxiv.org/abs/2610.18001) (with Miao Li, Hanyang Jiang, Pascal Van Hentenryck, and others) is on arXiv!
-* **Sep 2026** — [*SkillsBench*](https://arxiv.org/abs/2602.12670), the community benchmark for LLM agent skills that I co-authored, was accepted to the NeurIPS 2026 Evaluations and Datasets Track!
+* **Sep 2026** — [*SkillsBench*](https://openreview.net/pdf?id=Utmr8dZbrt), the community benchmark for LLM agent skills that I co-authored, was accepted to the NeurIPS 2026 Evaluations and Datasets Track!
 
 <details class="news-older" markdown="1">
 <summary>Earlier news</summary>
