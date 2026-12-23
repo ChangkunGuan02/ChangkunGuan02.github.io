@@ -17,8 +17,6 @@ My research sits at the intersection of **optimization** and **machine learning*
 - **Large-scale optimization** — column generation, Benders decomposition, and integer programming: [end-to-end supply chain planning in the paper industry](https://arxiv.org/abs/2607.16618)
 - **Multi-objective bandits** — Pareto-regret bounds in the [stochastic](https://arxiv.org/abs/2604.07096) and [adversarial](https://arxiv.org/abs/2609.23092) settings
 
-I also work on [fine-tuning diffusion language models](https://arxiv.org/abs/2610.18001), and have worked on [combinatorial testing](https://arxiv.org/abs/2607.17083) and [Crouzeix's conjecture](https://doi.org/10.1515/conop-2024-0004) in matrix analysis. See my [publications](/publications/) and [research projects](/research/) for details.
-
 News
 ------
 * **Dec 2026** — Two papers accepted to ICLR 2027: [*The Role of Coordinates in Pareto Regret for Adversarial Multi-Objective Bandits*](https://arxiv.org/abs/2609.23092) (with Mengfan Xu) and [*Match the Canvas, Not Just the Answer: Predictability-Aware SFT for Diffusion Language Models*](https://arxiv.org/abs/2610.18001) (with Miao Li, Hanyang Jiang, Pascal Van Hentenryck, and others)!
