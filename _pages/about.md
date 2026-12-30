@@ -17,6 +17,8 @@ I am a Ph.D. student in **Operations Research** at the [H. Milton Stewart School
 {% include paper-road.html %}
 {% include paper-list.html %}
 
+<div class="soft-card" markdown="1">
+
 News
 ------
 * **Dec 2026** — Two papers accepted to ICLR 2027: [*The Role of Coordinates in Pareto Regret for Adversarial Multi-Objective Bandits*](https://arxiv.org/abs/2609.23092) (with Mengfan Xu) and [*Match the Canvas, Not Just the Answer: Predictability-Aware SFT for Diffusion Language Models*](https://arxiv.org/abs/2610.18001) (with Miao Li, Hanyang Jiang, Pascal Van Hentenryck, and others)!
@@ -45,3 +47,5 @@ News
 * **Jan 2023** — Presented our research on Crouzeix's conjecture at the **Joint Mathematics Meetings (JMM) 2023** in Boston.
 
 </details>
+
+</div>

@@ -1,4 +1,4 @@
-<details class="news-older paper-list" id="paper-list">
+<details class="news-older paper-list soft-card" id="paper-list">
   <summary>All papers as a list</summary>
   <ul>
     {% for post in site.publications reversed %}{% assign authors = post.citation | split: "&quot;" | first | strip %}

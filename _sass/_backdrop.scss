@@ -1,0 +1,101 @@
+/* ==========================================================================
+   The landscape behind the whole website
+   Every page has a still picture of it. On the front page paper-road.js puts
+   the 3D landscape on top, and the meadow goes on below the road.
+   The stills come from the same 3D scene, without road and signs.
+   ========================================================================== */
+
+$paper-white: rgba(255, 255, 255, 0.89);
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  height: 100lvh;                /* no jump when a phone hides its address bar */
+  z-index: -1;
+  background: #a9c06a url("../../images/site-background.webp") center top / cover no-repeat;
+
+  @media (max-width: 700px) { background-image: url("../../images/site-background-phone.webp"); }
+}
+
+.road-page::before {
+  background-image: url("../../images/site-meadow.webp");
+
+  @media (max-width: 700px) { background-image: url("../../images/site-meadow-phone.webp"); }
+}
+
+.masthead { background: rgba(255, 255, 255, 0.72); }
+.greedy-nav { background: transparent; }
+
+.page__footer {
+  background-color: rgba(255, 255, 255, 0.8);
+  border-top-color: rgba(0, 48, 87, 0.12);
+}
+
+/* Longer text stands on soft, rounded cards */
+.archive,
+.page__inner-wrap,
+.soft-card {
+  box-sizing: border-box;
+  border-radius: 24px;
+  background: $paper-white;
+}
+
+.archive,
+.page__inner-wrap {
+  margin-top: 4px;
+  padding: 1.2em 1.4em 1.4em;
+
+  @include breakpoint($large) { margin-top: -16px; padding: 1.2em 2em 1.8em; }
+}
+
+.archive {
+  @include breakpoint($large) { width: calc(80.70175% + 2px); }
+}
+
+.soft-card {
+  margin: 0 -0.4em 1.2em;
+  padding: 0.9em;
+
+  @include breakpoint($large) { margin: 0 -1.4em 1.4em; padding: 1em 1.4em; }
+
+  > :first-child { margin-top: 0; }
+  > :last-child { margin-bottom: 0; }
+  &:not([open]) > summary,
+  > details:not([open]) > summary { margin-bottom: 0; }
+}
+
+/* About me and the road stand in the landscape itself */
+.road-page .page__inner-wrap {
+  margin-top: 0;
+  padding: 0;
+  background: none;
+}
+
+/* Without 3D the whole front page is one card, so no cards inside it */
+body:not(.road-page) .soft-card { margin: 0 0 1.2em; padding: 0; background: none; }
+
+/* Author details */
+.sidebar {
+  z-index: 1;
+
+  @media (max-width: 924px) { position: relative; }
+
+  @include breakpoint($large) {
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -16px -14px -14px -18px;
+      z-index: -1;
+      border-radius: 24px;
+      background: $paper-white;
+    }
+  }
+}
+
+.road-page .sidebar::before { background: rgba(255, 255, 255, 0.95); }   /* signs pass behind it */
+
+@media print {
+  body::before { display: none; }
+  .archive, .page__inner-wrap, .soft-card { padding: 0; background: none; }
+}

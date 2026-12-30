@@ -1,5 +1,5 @@
-/* 3D road with all papers. Its sky and mountains are the background of the
-   "About me" text on the front page.
+/* 3D road with all papers. Its landscape is the background of the whole front
+   page: sky and mountains behind the text, the road below it.
    A small figure walks a road from the first paper to the newest one.
    Every paper has its own branch, with a house and a sign that always turns to
    the reader. If 3D is not available, the section hides itself and the list
@@ -77,7 +77,6 @@ function start(THREE) {
   const SIGN_ROUND = 0.62;       // corner radius of the signs
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -101,7 +100,8 @@ function start(THREE) {
   let yaw = 0;                   // turned by dragging
   let last = 0;
   let queued = false;
-  let above = 0;                 // how far the picture reaches up behind the text
+  let above = 0;                 // height of the page above the road, all sky and mountains
+  const BELOW = 250;             // the meadow goes on this far below the road
 
   /* ---------- Where the road and the papers go ---------- */
   // Things further away are built slightly larger, so all signs look the same size.
@@ -114,7 +114,7 @@ function start(THREE) {
 
     if (narrow) {
       // Phone: the road runs away from the reader, papers left and right of it.
-      points.push(v(-2.6, 7), v(-0.9, 3.2));
+      points.push(v(-9, 24), v(-5.6, 13), v(-2.6, 7), v(-0.9, 3.2));
       let z = 0;
       papers.forEach((_, i) => {
         const side = i % 2 ? -1 : 1;
@@ -136,7 +136,7 @@ function start(THREE) {
         const g = grow(z);
         const gap = 5.25 * g;
         const xs = Array.from({ length: count }, (_, i) => way * (i - (count - 1) / 2) * gap);
-        if (r === 0) points.push(v(xs[0] - 13, z + 5), v(xs[0] - 8, z + 1.6), v(xs[0] - 4, z + 0.3));
+        if (r === 0) points.push(v(xs[0] - 58, z + 17), v(xs[0] - 34, z + 14), v(xs[0] - 21, z + 9.6), v(xs[0] - 13, z + 5), v(xs[0] - 8, z + 1.6), v(xs[0] - 4, z + 0.3));
         else points.push(v(xs[0] - way * 3.4, z + 0.5));
         xs.forEach((x, i) => {
           const road = v(x, z + (i % 2 ? 0.35 : -0.25));
@@ -266,7 +266,7 @@ function start(THREE) {
       const rise = ridge.tall * tall;
       const top = (x) => {
         const sharp = 1 - Math.abs(2 * cloudy(x * f, p, 6) - 1);   // folds the noise into crests
-        const free = mix(1, 0.45 + ramp(0.45, 0.9, x / w), ridge.right * slim);   // higher where there is no text
+        const free = mix(1, 0.45 + ramp(0.55, 0.92, x / w), ridge.right * slim);   // higher where there is no text
         return base - rise * (0.25 + 0.95 * sharp * sharp) * free;
       };
       const mist = ctx.createLinearGradient(0, base - rise, 0, base + 0.05 * tall);
@@ -294,33 +294,6 @@ function start(THREE) {
       ctx.fillRect(-1, -1, 2, 2);
       ctx.restore();
     }
-  }
-
-  // The picture has no frame: it thins out into the white page like morning mist.
-  function fadeEdges(wide, tall) {
-    const w = 260;
-    const h = Math.round((w * tall) / wide);
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const ctx = c.getContext('2d');
-    const image = ctx.createImageData(w, h);
-    const unit = Math.min(w, h);
-    for (let y = 0; y < h; y += 1) {
-      for (let x = 0; x < w; x += 1) {
-        const drift = (cloudy((x / unit) * 1.7 + 3, (y / unit) * 2.3 + 8, 3) - 0.5) * 0.12;
-        const side = Math.min(x, w - 1 - x) / unit;
-        const reach = Math.min(0.3, ((wide < 600 ? 0.09 : 0.15) * w) / unit);
-        const veil = ramp(0, reach, side + drift * ramp(0, 0.1, side))
-          * ramp(0, 0.17, y / unit + drift * 0.6 * ramp(0, 0.06, y / unit))
-          * ramp(0, 0.13, (h - 1 - y) / unit + drift * 0.5 * ramp(0, 0.05, (h - 1 - y) / unit));
-        image.data[(y * w + x) * 4 + 3] = 255 * veil;
-      }
-    }
-    ctx.putImageData(image, 0, 0);
-    const url = `url(${c.toDataURL()})`;
-    picture.style.webkitMaskImage = url;
-    picture.style.maskImage = url;
   }
 
   /* ---------- Grass, leaves and needles, drawn once and used everywhere ---------- */
@@ -750,9 +723,10 @@ function start(THREE) {
       left: Math.min(...xs) - (narrow ? 1 : 5), right: Math.max(...xs) + (narrow ? 1 : 5),
       front: 1.5, back: Math.min(...spots.map((s) => s.plot.z)) - 2,
     };
+    const reach = narrow ? 12 : 46;        // land on both sides of the road
     const midX = (box3.left + box3.right) / 2;
     const midZ = (box3.front + box3.back) / 2;
-    const span = Math.hypot(box3.right - box3.left, box3.front - box3.back) / 2 + 8;
+    const span = Math.hypot(box3.right - box3.left, box3.front - box3.back) / 2 + (narrow ? 8 : 22);
     sun.position.set(midX - span * 0.55, span * 1.1, midZ + span * 0.5);
     sun.target.position.set(midX, 0, midZ);
     Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: span * 4 });
@@ -798,7 +772,7 @@ function start(THREE) {
     // How solid the land is: 1 in the middle, dissolving into the mist far out.
     function solid(x, z) {
       const wobble = (cloudy(x * 0.11 + 9, z * 0.11) - 0.5) * 9;
-      const out = Math.max(box3.left - 9 - x, x - box3.right - 9, z - box3.front - 9, (box3.back - 3.5 - z) * 1.1);
+      const out = Math.max(box3.left - reach - x, x - box3.right - reach, z - box3.front - 28, (box3.back - 3.5 - z) * 1.1);
       return 1 - ramp(-2, 6, out + wobble);
     }
     function height(x, z, free) {
@@ -809,11 +783,11 @@ function start(THREE) {
     }
 
     // Meadow: a drawn grass texture, with large soft changes of tone on top.
-    const wide = box3.right - box3.left + 44;
-    const deep = box3.front - box3.back + 48;
-    const land = new THREE.PlaneGeometry(wide, deep, 190, 170);
+    const wide = box3.right - box3.left + 2 * reach + 16;
+    const deep = box3.front - box3.back + 68;
+    const land = new THREE.PlaneGeometry(wide, deep, narrow ? 120 : 260, 190);
     land.rotateX(-Math.PI / 2);
-    land.translate(midX, 0, (box3.front + 18 + box3.back - 30) / 2);
+    land.translate(midX, 0, (box3.front + 38 + box3.back - 30) / 2);
     const pos = land.attributes.position;
     const uv = land.attributes.uv;
     const colors = new Float32Array(pos.count * 4);
@@ -977,8 +951,8 @@ function start(THREE) {
     const green = (h, sat, light) => tone.setHSL(h + (random() - 0.5) * 0.035, sat * (0.85 + random() * 0.3), light * (0.85 + random() * 0.3)).clone();
 
     const trees = [];
-    for (let k = 0; k < 9000 && trees.length < 260; k += 1) {
-      const x = mix(box3.left - 14, box3.right + 14, random());
+    for (let k = 0; k < 16000 && trees.length < (narrow ? 260 : 520); k += 1) {
+      const x = mix(box3.left - reach, box3.right + reach, random());
       const z = mix(box3.front + 1, box3.back - (narrow ? 9 : 6), random());
       const rim = narrow ? 0.2 : 3.2;
       const inside = x > box3.left + rim && x < box3.right - rim && z > box3.back - 1.8;
@@ -1011,10 +985,10 @@ function start(THREE) {
 
     const blades = [];
     const flowers = [];
-    const room = narrow ? 9000 : 15000;
+    const room = narrow ? 9000 : 21000;
     for (let k = 0; k < room; k += 1) {
-      const x = mix(box3.left - 5, box3.right + 5, random());
-      const z = mix(box3.front + 5, box3.back - 4, random());
+      const x = mix(box3.left - 11, box3.right + 11, random());
+      const z = mix(box3.front + 6, box3.back - 4, random());
       const free = clearance(x, z);
       if (free < 0.03 || solid(x, z) < 0.6) continue;
       const y = height(x, z, free) - 0.06;
@@ -1377,14 +1351,17 @@ function start(THREE) {
 
   /* ---------- Size ---------- */
   const page = root.closest('.page__inner-wrap') || root;
-  page.classList.add('has-road');     // lifts the text above the picture (see the styles)
+  document.body.classList.add('road-page');     // lifts the text above the picture (see the styles)
   let lastSize = '';
   function resize() {
     const w = stage.clientWidth;
     const h = stage.clientHeight;
     if (!w || !h) return;
-    const up = Math.max(0, Math.round(stage.getBoundingClientRect().top - page.getBoundingClientRect().top) + 34);
-    const size = [w, h, up].join();
+    const box = stage.getBoundingClientRect();
+    const up = Math.round(box.top + window.scrollY);
+    const side = Math.round(box.left);
+    const wide = document.documentElement.clientWidth;
+    const size = [w, h, up, side, wide].join();
     if (size === lastSize) return;
     lastSize = size;
     const narrow = w < 600;
@@ -1399,21 +1376,23 @@ function start(THREE) {
       walk = null;
       here = stopAt(current);
     }
-    // The camera keeps its picture of the road; the canvas only shows more sky above it.
+    // The camera is fitted to the stage; the canvas shows more of the same view around it.
     above = up;
-    picture.style.top = `${-above}px`;
-    renderer.setSize(w, h + above, false);
-    paintSky(w, h + above, h);
-    fadeEdges(w, h + above);
+    const tall = above + h + BELOW;
+    Object.assign(picture.style, { top: `${-above}px`, left: `${-side}px`, width: `${wide}px`, height: `${tall}px` });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(6500000 / (wide * tall))));
+    renderer.setSize(wide, tall, false);
+    paintSky(wide, tall, h);
     camera.aspect = w / h;
     fitMap();
-    camera.setViewOffset(w, h, 0, -above, w, h + above);
+    camera.setViewOffset(w, h, -side, -above, wide, tall);
     wake();
   }
   resize();
   const watcher = new ResizeObserver(resize);
   watcher.observe(stage);
   watcher.observe(page);
+  watcher.observe(document.documentElement);
   setMap(true);
   showPanel();
 }
