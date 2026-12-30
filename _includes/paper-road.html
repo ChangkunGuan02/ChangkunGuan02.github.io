@@ -34,6 +34,7 @@
       "note": {% if post.citation contains "Equal contribution" %}"* Equal contribution"{% elsif post.citation contains "alphabetical order" %}"Authors in alphabetical order"{% else %}null{% endif %},
       "date": {{ post.date | date: "%b %Y" | jsonify }},
       "venue": {{ extra.venue | jsonify }},
+      "status": {{ extra.status | jsonify }},
       "url": {{ post.url | jsonify }},
       "project": {% if extra.project %}{{ extra.project | prepend: "/portfolio/" | append: "/" | jsonify }}{% else %}null{% endif %},
       "paper": {{ extra.link | default: post.paperurl | jsonify }}

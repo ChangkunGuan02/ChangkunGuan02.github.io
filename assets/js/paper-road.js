@@ -240,24 +240,28 @@ function start(THREE) {
     ctx.fillText(paper.date, w / 2, 402);
   }));
 
-  // Accepted papers: a white plate at the bottom of the house names the venue.
+  // A plate at the bottom of the house: white with the venue for accepted papers,
+  // quiet gray with the status for papers under review and preprints.
   // Long names get slightly smaller letters, so no plate is wider than the sign.
   const plates = papers.map((paper) => {
-    if (!paper.venue) return null;
+    const text = paper.venue || paper.status;
+    if (!text) return null;
     const area = areas[paper.area];
+    const ink = area && paper.venue ? area.color : '#3d4650';
+    const weight = paper.venue ? 700 : 600;
     const pen = document.createElement('canvas').getContext('2d');
-    pen.font = `700 100px ${FONT}`;
-    const width = pen.measureText(paper.venue).width / 100;
+    pen.font = `${weight} 100px ${FONT}`;
+    const width = pen.measureText(text).width / 100;
     const size = Math.min(90, (SIGN_W * 200 - 76) / width);
     const w = Math.ceil(width * size) + 76;
     const h = Math.ceil(size * 1.1) + 52;
     const map = canvasTexture(w, h, (ctx) => {
-      drawBoard(ctx, w, h, '#ffffff', area ? area.color : '#9aa3ad', PLATE_ROUND, 13);
-      ctx.fillStyle = area ? area.color : '#3d4650';
+      drawBoard(ctx, w, h, paper.venue ? '#ffffff' : '#e3e6e1', area && paper.venue ? ink : '#9aa3ad', PLATE_ROUND, 13);
+      ctx.fillStyle = ink;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `700 ${size}px ${FONT}`;
-      ctx.fillText(paper.venue, w / 2, h / 2 + 4);
+      ctx.font = `${weight} ${size}px ${FONT}`;
+      ctx.fillText(text, w / 2, h / 2 + 4);
     });
     return { map, w: w / 200, h: h / 200 };
   });
@@ -973,7 +977,7 @@ function start(THREE) {
       sign.userData.posts = posts;
       signs.push(sign);
 
-      // The venue plate stands in front of the house and turns with the sign.
+      // The plate stands in front of the house and turns with the sign.
       if (plates[i]) {
         const { map: name, w, h } = plates[i];
         const plate = new THREE.Group();
