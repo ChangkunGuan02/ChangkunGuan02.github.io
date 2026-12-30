@@ -31,7 +31,7 @@
       "area": {{ extra.area | default: "plain" | jsonify }},
       "topics": {% if extra.topics %}{{ extra.topics | jsonify }}{% else %}[]{% endif %},
       "authors": {{ authors | jsonify }},
-      "equal": {% if post.citation contains "Equal contribution" %}true{% else %}false{% endif %},
+      "note": {% if post.citation contains "Equal contribution" %}"* Equal contribution"{% elsif post.citation contains "alphabetical order" %}"Authors in alphabetical order"{% else %}null{% endif %},
       "date": {{ post.date | date: "%b %Y" | jsonify }},
       "url": {{ post.url | jsonify }},
       "project": {% if extra.project %}{{ extra.project | prepend: "/portfolio/" | append: "/" | jsonify }}{% else %}null{% endif %},

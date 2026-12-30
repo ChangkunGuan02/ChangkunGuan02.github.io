@@ -1309,7 +1309,8 @@ function start(THREE) {
     link.href = p.url;
     link.textContent = p.title;
     line('paper-road__title', '').appendChild(link);
-    line('', p.authors + (p.equal ? ' (*Equal contribution)' : ''));
+    line('', p.authors);
+    if (p.note) line('paper-road__note', p.note);
     const more = line('', `${p.date} &middot; `);
     const paper = document.createElement('a');
     paper.href = p.paper;
