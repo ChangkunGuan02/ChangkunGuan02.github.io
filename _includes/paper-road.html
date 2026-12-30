@@ -1,0 +1,36 @@
+{% assign road = site.data.paper_road %}
+<section class="paper-road" id="paper-road" aria-label="Publications as a 3D road">
+  <ul class="paper-road__key">
+    {% for area in road.areas %}<li style="background: {{ area.color }}">{{ area.name }}</li>{% endfor %}
+  </ul>
+  <div class="paper-road__stage" tabindex="0" role="group" aria-label="3D road with one branch per paper. Use the left and right arrow keys to walk.">
+    <p class="paper-road__loading">Loading the road&hellip;</p>
+  </div>
+  <div class="paper-road__bar">
+    <button type="button" data-road="prev">&larr; Previous</button>
+    <button type="button" data-road="next" class="is-main">Next paper &rarr;</button>
+    <button type="button" data-road="map">See whole road</button>
+  </div>
+  <div class="paper-road__panel" aria-live="polite"></div>
+</section>
+<noscript><style>.paper-road { display: none; }</style></noscript>
+<script type="application/json" id="paper-road-data">
+{
+  "photo": {{ "/images/profile-portrait.jpg" | jsonify }},
+  "plain": {{ road.plain_area | jsonify }},
+  "areas": {{ road.areas | jsonify }},
+  "papers": [
+    {% for post in site.publications %}{% assign slug = post.url | remove: "/publication/" | remove: "/" %}{% assign extra = road.papers[slug] %}{% assign authors = post.citation | split: "&quot;" | first | strip %}{
+      "title": {{ post.title | jsonify }},
+      "short": {{ extra.short | default: post.title | jsonify }},
+      "area": {{ extra.area | default: "plain" | jsonify }},
+      "authors": {{ authors | jsonify }},
+      "equal": {% if post.citation contains "Equal contribution" %}true{% else %}false{% endif %},
+      "date": {{ post.date | date: "%b %Y" | jsonify }},
+      "url": {{ post.url | jsonify }},
+      "paper": {{ extra.link | default: post.paperurl | jsonify }}
+    }{% unless forloop.last %},{% endunless %}{% endfor %}
+  ]
+}
+</script>
+<script type="module" src="{{ base_path }}/assets/js/paper-road.js"></script>

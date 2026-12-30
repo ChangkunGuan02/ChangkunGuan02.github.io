@@ -1,0 +1,62 @@
+# 3D road on the Publications page.
+# Titles, authors, venues and links come from _publications/. This file only adds
+# the sign text and the research area of each paper (key = end of its permalink).
+# Areas, names and colors are the same as on the Research page (_pages/portfolio.html).
+# A new paper shows up by itself; add a line here to give it a short sign and an area.
+# "link" is optional and replaces the entry's paperurl on the road.
+
+areas:
+  - key: ml
+    name: "Machine Learning"
+    color: "#00759c"
+  - key: mlxopt
+    name: "ML × OR"
+    color: "#8a7a45"
+  - key: optimization
+    name: "Mathematical Optimization"
+    color: "#003057"
+
+# Papers outside the three areas get a plain white sign with this name.
+plain_area: "Operator Theory"
+
+papers:
+  2026-optagent:
+    area: mlxopt
+    short: "OPTAgent"
+  2026-decompgym:
+    area: mlxopt
+    short: "DecompGym"
+  2026-pacs-diffusion-lm:
+    area: ml
+    short: "Match the Canvas"
+  2026-adversarial-multiobjective-bandits:
+    area: ml
+    short: "Adversarial Bandits"
+  2026-combinatorial-testing:
+    area: optimization
+    short: "Combinatorial Testing"
+  2026-supply-chain-planning:
+    area: optimization
+    short: "Supply Chain Planning"
+  2026-order-fulfillment-proxies:
+    area: mlxopt
+    short: "Fulfillment Proxies"
+  2026-proxy-benders-decomposition:
+    area: mlxopt
+    short: "Proxy Benders"
+  2026-multiobjective-bandits:
+    area: ml
+    short: "Stochastic Bandits"
+  2026-skillsbench:
+    area: ml
+    short: "SkillsBench"
+    link: "https://openreview.net/pdf?id=Utmr8dZbrt"
+  2025-deep-contextual-order-fulfillment:
+    area: mlxopt
+    short: "Real-Time Fulfillment"
+  2024-crouzeix-nilpotent-matrices:
+    area: plain
+    short: "Crouzeix's Conjecture"
+  2024-precedence-constrained-quadratic-knapsack:
+    area: optimization
+    short: "Quadratic Knapsack"

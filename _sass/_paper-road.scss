@@ -1,0 +1,135 @@
+/* ==========================================================================
+   Front page: 3D road with all papers (see _includes/paper-road.html)
+   No frame around the scene: it fades into the white page, and its sky and
+   mountains reach up behind the About me text.
+   ========================================================================== */
+
+.paper-road {
+  margin: 0 0 1.5em;
+
+  /* Uses the empty space to the right of the text */
+  @include breakpoint($large) { margin-right: -26%; margin-left: -48px; }
+
+  &[hidden] { display: none; }
+}
+
+/* Same look as the area chips on the Research page */
+/* The text stands in front of the landscape */
+.has-road > header,
+.has-road .page__content > p,
+.paper-road__key {
+  position: relative;
+  z-index: 1;
+}
+
+.paper-road__key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: 0.4em 0 0;
+  padding: 0;
+
+  @include breakpoint($large) { margin-left: 48px; }
+  list-style: none;
+
+  li {
+    margin: 0;
+    padding: 0.22em 0.8em;
+    border-radius: 999px;
+    color: #fff;
+    font-size: 0.62em;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    list-style: none;
+    text-transform: uppercase;
+  }
+}
+
+.paper-road__stage {
+  position: relative;
+  z-index: 0;
+  height: clamp(520px, 78vh, 700px);
+  touch-action: pan-y;
+  user-select: none;
+
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px dashed $gt-gold; outline-offset: -4px; border-radius: 12px; }
+
+  canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+}
+
+.paper-road__picture {
+  position: absolute;
+  inset: 0;                      /* paper-road.js moves the top up behind the text */
+  overflow: hidden;
+  animation: paper-road-in 0.9s ease both;
+  /* The soft, uneven edge is drawn by paper-road.js (fadeEdges) */
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+@keyframes paper-road-in { from { opacity: 0; } }
+
+.paper-road__loading {
+  position: absolute;
+  top: 45%;
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  color: $gt-navy;
+  font-size: 0.85em;
+}
+
+.paper-road__bar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: -22px;
+
+  button {
+    padding: 9px 18px;
+    border: 1px solid rgba($gt-navy, 0.25);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92);
+    color: $gt-navy;
+    font: 600 14px/1.2 $sans-serif;
+    cursor: pointer;
+
+    &:hover { border-color: $gt-navy; }
+    &:focus-visible { outline: 3px solid $gt-gold; }
+    &.is-main { border-color: $gt-navy; background: $gt-navy; color: #fff; }
+    &.is-main:hover { background: $gt-blue; }
+    &:disabled { opacity: 0.4; cursor: default; }
+  }
+}
+
+.paper-road__panel {
+  max-width: 760px;
+  min-height: 138px;
+  margin: 16px auto 0;
+  text-align: center;
+
+  p { margin: 0 0 0.4em; font-size: 0.8em; line-height: 1.45; }
+  .paper-road__area { color: #5b5b6e; font-size: 0.68em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+  .paper-road__title { font-size: 1.05em; font-weight: 700; line-height: 1.3; color: $gt-navy; }
+  .paper-road__title a { color: $gt-navy; text-decoration: none; }
+  .paper-road__title a:hover { color: $gt-blue; text-decoration: underline; }
+}
+
+@media (max-width: 600px) {
+  .paper-road__stage { height: 760px; margin: 0 -1em; }
+  .paper-road__panel { min-height: 215px; }
+  .paper-road__bar button { padding: 10px 13px; font-size: 13px; }
+}
+
+.paper-list {
+  margin-bottom: 2em;
+
+  .paper-list__authors { color: #595959; font-size: 0.85em; }
+}
+
+@media print {
+  .paper-road { display: none; }
+}

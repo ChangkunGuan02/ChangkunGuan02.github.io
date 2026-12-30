@@ -10,12 +10,12 @@ redirect_from:
 
 I am a Ph.D. student in **Operations Research** at the [H. Milton Stewart School of Industrial and Systems Engineering (ISyE)](https://www.isye.gatech.edu/), Georgia Institute of Technology, advised by [Pascal Van Hentenryck](https://sites.gatech.edu/pascal-van-hentenryck/). Before joining Georgia Tech, I received my B.S. in Applied Mathematics (Honors, Concentration in Statistics) and B.A. in Computer Science from [Bucknell University](https://www.bucknell.edu/), graduating **Summa Cum Laude**.
 
-My research sits at the intersection of **optimization** and **machine learning**, with a focus on:
+**Research interests:** machine learning for optimization, LLM agents, large-scale optimization, multi-objective bandits
 
-- **Machine learning for optimization** — learned proxies that speed up large optimization problems: the [Proxy Benders Decomposition](https://arxiv.org/abs/2606.07403) and [real-time order fulfillment](https://arxiv.org/abs/2606.25362)
-- **LLM agents** — agents that build and choose optimization solvers, and benchmarks that test them: [DecompGym](https://arxiv.org/abs/2610.38175), [OPTAgent](https://neurips.cc/virtual/2026/171719), and [SkillsBench](https://openreview.net/pdf?id=Utmr8dZbrt)
-- **Large-scale optimization** — column generation, Benders decomposition, and integer programming: [end-to-end supply chain planning in the paper industry](https://arxiv.org/abs/2607.16618)
-- **Multi-objective bandits** — Pareto-regret bounds in the [stochastic](https://arxiv.org/abs/2604.07096) and [adversarial](https://arxiv.org/abs/2609.23092) settings
+{% include base_path %}
+<span id="publications"></span>
+{% include paper-road.html %}
+{% include paper-list.html %}
 
 News
 ------
