@@ -1,9 +1,11 @@
 # 3D road on the front page.
-# Titles, authors, venues and links come from _publications/. This file only adds
+# Titles, authors and links come from _publications/. This file only adds
 # the sign text and the research area of each paper (key = end of its permalink).
 # A new paper shows up by itself; add a line here to give it a short sign and an area.
 # "project" is the write-up in _portfolio/ behind the "Project summary" link.
 # "link" is optional and replaces the entry's paperurl on the road.
+# "venue" is only for accepted papers: the short name on the plate at the bottom of
+# the house. Without it, the house has no plate.
 
 areas:
   - key: ml
@@ -27,6 +29,7 @@ papers:
   2026-optagent:
     area: mlxopt
     short: "OPTAgent"
+    venue: "NeurIPS 2026 Workshop"
     topics: ["Agents", "LLM"]
     project: 2026-optagent
   2026-decompgym:
@@ -37,11 +40,13 @@ papers:
   2026-pacs-diffusion-lm:
     area: ml
     short: "Match the Canvas"
+    venue: "ICLR 2027"
     topics: ["LLM"]
     project: 2026-pacs
   2026-adversarial-multiobjective-bandits:
     area: ml
     short: "Adversarial Bandits"
+    venue: "ICLR 2027"
     topics: ["Online Learning"]
     project: 2026-adversarial-bandits
   2026-combinatorial-testing:
@@ -72,17 +77,20 @@ papers:
   2026-skillsbench:
     area: ml
     short: "SkillsBench"
+    venue: "NeurIPS 2026"
     topics: ["Agents", "LLM"]
     project: 2026-skillsbench
     link: "https://openreview.net/pdf?id=Utmr8dZbrt"
   2025-deep-contextual-order-fulfillment:
     area: mlxopt
     short: "Real-Time Fulfillment"
+    venue: "NeurIPS 2025 Workshop"
     topics: ["Learning to Optimize", "Supply Chain"]
     project: 2025-order-fulfillment
   2024-crouzeix-nilpotent-matrices:
     area: plain
     short: "Crouzeix's Conjecture"
+    venue: "Concrete Operators"
     project: 2022-crouzeix-conjecture
   2024-precedence-constrained-quadratic-knapsack:
     area: optimization

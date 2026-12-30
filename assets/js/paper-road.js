@@ -76,6 +76,7 @@ function start(THREE) {
   const SIGN_W = 4.7;
   const SIGN_H = 2.4;
   const SIGN_ROUND = 0.62;       // corner radius of the signs
+  const PLATE_ROUND = 0.26;      // corner radius of the venue plates
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.shadowMap.enabled = true;
@@ -206,14 +207,13 @@ function start(THREE) {
     return { lines: best, width };
   }
 
-  const signTextures = papers.map((paper) => canvasTexture(940, 480, (ctx, w, h) => {
-    const area = areas[paper.area];
-    ctx.fillStyle = area ? area.color : '#ffffff';
+  // A coloured board with a thin rounded line along its edge.
+  function drawBoard(ctx, w, h, fill, edge, round, inset) {
+    ctx.fillStyle = fill;
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = area ? 'rgba(255,255,255,0.8)' : '#9aa3ad';
+    ctx.strokeStyle = edge;
     ctx.lineWidth = 7;
-    const inset = 17;
-    const curve = SIGN_ROUND * 200 - inset;
+    const curve = round * 200 - inset;
     ctx.beginPath();
     ctx.moveTo(w / 2, inset);
     ctx.arcTo(w - inset, inset, w - inset, h - inset, curve);
@@ -222,6 +222,11 @@ function start(THREE) {
     ctx.arcTo(inset, inset, w - inset, inset, curve);
     ctx.closePath();
     ctx.stroke();
+  }
+
+  const signTextures = papers.map((paper) => canvasTexture(940, 480, (ctx, w, h) => {
+    const area = areas[paper.area];
+    drawBoard(ctx, w, h, area ? area.color : '#ffffff', area ? 'rgba(255,255,255,0.8)' : '#9aa3ad', SIGN_ROUND, 17);
     ctx.fillStyle = area ? '#ffffff' : '#3d4650';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -234,6 +239,28 @@ function start(THREE) {
     ctx.globalAlpha = 0.92;
     ctx.fillText(paper.date, w / 2, 402);
   }));
+
+  // Accepted papers: a white plate at the bottom of the house names the venue.
+  // Long names get slightly smaller letters, so no plate is wider than the sign.
+  const plates = papers.map((paper) => {
+    if (!paper.venue) return null;
+    const area = areas[paper.area];
+    const pen = document.createElement('canvas').getContext('2d');
+    pen.font = `700 100px ${FONT}`;
+    const width = pen.measureText(paper.venue).width / 100;
+    const size = Math.min(90, (SIGN_W * 200 - 76) / width);
+    const w = Math.ceil(width * size) + 76;
+    const h = Math.ceil(size * 1.1) + 52;
+    const map = canvasTexture(w, h, (ctx) => {
+      drawBoard(ctx, w, h, '#ffffff', area ? area.color : '#9aa3ad', PLATE_ROUND, 13);
+      ctx.fillStyle = area ? area.color : '#3d4650';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${size}px ${FONT}`;
+      ctx.fillText(paper.venue, w / 2, h / 2 + 4);
+    });
+    return { map, w: w / 200, h: h / 200 };
+  });
 
   // Morning sky and mountain ridges behind the land, paler the further away.
   // The last ridge is so pale that the text can stand on it.
@@ -878,11 +905,24 @@ function start(THREE) {
 
     /* One branch, house and sign per paper */
     // The picture on a sign covers its whole front.
-    const board = block(SIGN_W, SIGN_H, 0.14, SIGN_ROUND);
-    const spread = board.attributes.uv;
-    for (let i = 0; i < spread.count; i += 1) {
-      spread.setXY(i, board.attributes.position.getX(i) / SIGN_W + 0.5, board.attributes.position.getY(i) / SIGN_H + 0.5);
+    function pictured(w, h, r) {
+      const shape = block(w, h, 0.14, r);
+      const { uv: spread, position } = shape.attributes;
+      for (let i = 0; i < spread.count; i += 1) spread.setXY(i, position.getX(i) / w + 0.5, position.getY(i) / h + 0.5);
+      return shape;
     }
+    // Its front, which can be washed out (wash: 1 = full colour, lower = paler).
+    function front(picture, wash) {
+      const face = new THREE.MeshBasicMaterial({ map: picture, toneMapped: false });
+      face.onBeforeCompile = (shader) => {
+        shader.uniforms.wash = wash;
+        shader.uniforms.pale = { value: PALE };
+        shader.fragmentShader = `uniform float wash;\nuniform vec3 pale;\n${shader.fragmentShader}`
+          .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(pale, diffuseColor.rgb, wash);');
+      };
+      return face;
+    }
+    const board = pictured(SIGN_W, SIGN_H, SIGN_ROUND);
     const walls = block(1.5, 0.95, 1.05, 0.2, 0.08);
     const roof = rounded([[-1.02, 0], [1.02, 0], [0, 0.84]], 1.4, 0.3, 0.1);
     const entrance = block(0.34, 0.6, 0.06, 0.16);
@@ -924,18 +964,26 @@ function start(THREE) {
       const sign = new THREE.Group();
       sign.position.set(0, low, back);
       g.add(sign);
-      const face = new THREE.MeshBasicMaterial({ map: signTextures[i], toneMapped: false });
-      mesh(board, [face, color], sign, 0, SIGN_H / 2, 0);
-      const wash = { value: 1 };                       // 1 = full colour, lower = washed out
-      face.onBeforeCompile = (shader) => {
-        shader.uniforms.wash = wash;
-        shader.uniforms.pale = { value: PALE };
-        shader.fragmentShader = `uniform float wash;\nuniform vec3 pale;\n${shader.fragmentShader}`
-          .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(pale, diffuseColor.rgb, wash);');
-      };
+      const wash = { value: 1 };
+      mesh(board, [front(signTextures[i], wash), color], sign, 0, SIGN_H / 2, 0);
       sign.userData = { lit: 1, wash, paints: area ? [color] : [], full: color.color.clone() };
-      [-1.5, 1.5].forEach((x) => mesh(new THREE.CylinderGeometry(0.07, 0.07, low + 0.06, 12), mats.post, g, x, (low + 0.06) / 2, back - 0.05));
+      const posts = new THREE.Group();
+      g.add(posts);
+      [-1.5, 1.5].forEach((x) => mesh(new THREE.CylinderGeometry(0.07, 0.07, low + 0.06, 12), mats.post, posts, x, (low + 0.06) / 2, back - 0.05));
+      sign.userData.posts = posts;
       signs.push(sign);
+
+      // The venue plate stands in front of the house and turns with the sign.
+      if (plates[i]) {
+        const { map: name, w, h } = plates[i];
+        const plate = new THREE.Group();
+        plate.position.set(0, 0.06, narrow ? 1.12 : 1.62);
+        g.add(plate);
+        const show = mesh(pictured(w, h, PLATE_ROUND), [front(name, wash), color], plate, 0, h / 2, 0);
+        show.userData.paper = i;
+        targets.push(show);
+        sign.userData.plate = plate;
+      }
 
       const hit = new THREE.Mesh(box(SIGN_W, SIGN_H + low + 0.4, 1.8), new THREE.MeshBasicMaterial({ visible: false }));
       hit.position.set(0, (SIGN_H + low) / 2, back + 0.5);
@@ -1079,13 +1127,25 @@ function start(THREE) {
   function placeSigns() {
     const m = smooth(map);
     const base = camera.position.distanceTo(spot.set(0, 2, -3));
-    world.signs.forEach((sign) => {
+    world.signs.forEach((sign, i) => {
       sign.getWorldPosition(spot);
       const dx = camera.position.x - spot.x;
       const dz = camera.position.z - spot.z;
       const away = Math.hypot(dx, dz);
       sign.rotation.set(-Math.atan2(camera.position.y - spot.y - 1, away) * 0.95, Math.max(-0.5, Math.min(0.5, Math.atan2(dx, dz))) * mix(0.6, 0.15, m), 0, 'YXZ');
       sign.scale.setScalar(mix(1, camera.position.distanceTo(spot) / base, m));
+      const { plate, posts } = sign.userData;
+      if (world.narrow) {
+        // Phone: a sign the figure has passed folds away, or it would hide the next house.
+        const passed = (here + world.stand - world.spots[i].at) / grow(world.spots[i].road.z);
+        const left = Math.max(0.001, mix(1 - ramp(3.9, 5.9, passed), 1, m));
+        sign.scale.multiplyScalar(left);
+        posts.scale.setScalar(left);
+      }
+      if (plate) {
+        plate.rotation.copy(sign.rotation);
+        plate.scale.copy(sign.scale).multiplyScalar(mix(0.66, 1, m));   // up close it leaves room for the figure
+      }
     });
   }
 
