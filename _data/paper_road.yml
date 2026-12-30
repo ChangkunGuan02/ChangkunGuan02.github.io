@@ -1,8 +1,8 @@
-# 3D road on the Publications page.
+# 3D road on the front page.
 # Titles, authors, venues and links come from _publications/. This file only adds
 # the sign text and the research area of each paper (key = end of its permalink).
-# Areas, names and colors are the same as on the Research page (_pages/portfolio.html).
 # A new paper shows up by itself; add a line here to give it a short sign and an area.
+# "project" is the write-up in _portfolio/ behind the "Project summary" link.
 # "link" is optional and replaces the entry's paperurl on the road.
 
 areas:
@@ -23,40 +23,53 @@ papers:
   2026-optagent:
     area: mlxopt
     short: "OPTAgent"
+    project: 2026-optagent
   2026-decompgym:
     area: mlxopt
     short: "DecompGym"
+    project: 2026-decompgym
   2026-pacs-diffusion-lm:
     area: ml
     short: "Match the Canvas"
+    project: 2026-pacs
   2026-adversarial-multiobjective-bandits:
     area: ml
     short: "Adversarial Bandits"
+    project: 2026-adversarial-bandits
   2026-combinatorial-testing:
     area: optimization
     short: "Combinatorial Testing"
+    project: 2024-covering-arrays
   2026-supply-chain-planning:
     area: optimization
     short: "Supply Chain Planning"
+    project: 2026-supply-chain
   2026-order-fulfillment-proxies:
     area: mlxopt
     short: "Fulfillment Proxies"
+    project: 2025-order-fulfillment
   2026-proxy-benders-decomposition:
     area: mlxopt
     short: "Proxy Benders"
+    project: 2026-proxy-benders
   2026-multiobjective-bandits:
     area: ml
     short: "Stochastic Bandits"
+    project: 2026-multiobjective-bandits
   2026-skillsbench:
     area: ml
     short: "SkillsBench"
+    project: 2026-skillsbench
     link: "https://openreview.net/pdf?id=Utmr8dZbrt"
   2025-deep-contextual-order-fulfillment:
     area: mlxopt
     short: "Real-Time Fulfillment"
+    project: 2025-order-fulfillment
   2024-crouzeix-nilpotent-matrices:
     area: plain
     short: "Crouzeix's Conjecture"
+    project: 2022-crouzeix-conjecture
   2024-precedence-constrained-quadratic-knapsack:
     area: optimization
     short: "Quadratic Knapsack"
+    project: 2024-pcqkp

@@ -1,7 +1,7 @@
 <details class="news-older paper-list soft-card" id="paper-list">
   <summary>All papers as a list</summary>
   <ul>
-    {% for post in site.publications reversed %}{% assign authors = post.citation | split: "&quot;" | first | strip %}
-    <li><b>{{ post.date | date: "%b %Y" }}</b> &mdash; <a href="{{ base_path }}{{ post.url }}"><i>{{ post.title }}</i></a><br><span class="paper-list__authors">{{ authors }}{% if post.citation contains "Equal contribution" %} (*Equal contribution){% endif %}</span></li>{% endfor %}
+    {% for post in site.publications reversed %}{% assign slug = post.url | remove: "/publication/" | remove: "/" %}{% assign project = site.data.paper_road.papers[slug].project %}{% assign authors = post.citation | split: "&quot;" | first | strip %}
+    <li><b>{{ post.date | date: "%b %Y" }}</b> &mdash; <a href="{{ base_path }}{{ post.url }}"><i>{{ post.title }}</i></a><br><span class="paper-list__authors">{{ authors }}{% if post.citation contains "Equal contribution" %} (*Equal contribution){% endif %}{% if project %} &middot; <a href="{{ base_path }}/portfolio/{{ project }}/">Project summary</a>{% endif %}</span></li>{% endfor %}
   </ul>
 </details>

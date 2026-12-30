@@ -33,6 +33,7 @@ function start(THREE) {
   const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
   const NAVY = '#003057';
   const GOLD = '#B3A369';
+  const PALE = new THREE.Color('#b4c49b');
 
   /* ---------- Small helpers ---------- */
   const clamp01 = (t) => Math.max(0, Math.min(1, t));
@@ -97,6 +98,7 @@ function start(THREE) {
   let walk = null;
   let map = 1;                   // 1 = whole road, 0 = next to the figure
   let mapGoal = 1;
+  let only = null;               // the one area that is lit up, or null for all
   let yaw = 0;                   // turned by dragging
   let last = 0;
   let queued = false;
@@ -922,6 +924,14 @@ function start(THREE) {
       g.add(sign);
       const face = new THREE.MeshBasicMaterial({ map: signTextures[i], toneMapped: false });
       mesh(board, [face, color], sign, 0, SIGN_H / 2, 0);
+      const wash = { value: 1 };                       // 1 = full colour, lower = washed out
+      face.onBeforeCompile = (shader) => {
+        shader.uniforms.wash = wash;
+        shader.uniforms.pale = { value: PALE };
+        shader.fragmentShader = `uniform float wash;\nuniform vec3 pale;\n${shader.fragmentShader}`
+          .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(pale, diffuseColor.rgb, wash);');
+      };
+      sign.userData = { lit: 1, wash, paints: area ? [color] : [], full: color.color.clone() };
       [-1.5, 1.5].forEach((x) => mesh(new THREE.CylinderGeometry(0.07, 0.07, low + 0.06, 12), mats.post, g, x, (low + 0.06) / 2, back - 0.05));
       signs.push(sign);
 
@@ -1217,6 +1227,17 @@ function start(THREE) {
       busy = true;
     }
 
+    // Signs outside the lit area turn pale.
+    world.signs.forEach(({ userData: sign }, i) => {
+      const goal = only && papers[i].area !== only ? 0 : 1;
+      if (sign.lit === goal) return;
+      const change = calm.matches ? 1 : dt / 0.35;
+      sign.lit = goal > sign.lit ? Math.min(goal, sign.lit + change) : Math.max(goal, sign.lit - change);
+      sign.wash.value = mix(0.2, 1, sign.lit);
+      sign.paints.forEach((m) => m.color.lerpColors(PALE, sign.full, sign.wash.value));
+      busy = true;
+    });
+
     placeFigure(Boolean(walk));
     placeCamera();
     placeSigns();
@@ -1241,10 +1262,15 @@ function start(THREE) {
 
   function showPanel() {
     panel.textContent = '';
-    button('prev').disabled = current <= 0;
-    button('next').disabled = current === papers.length - 1;
+    button('prev').disabled = step(-1) < 0;
+    button('next').disabled = step(1) < 0;
+    if (only && mapGoal === 1) {
+      const count = papers.filter((p) => p.area === only).length;
+      line('', `${count} papers in <b>${areas[only].name}</b>. Press <b>Next paper</b> to visit them, or click the label again to see all papers.`);
+      return;
+    }
     if (current < 0) {
-      line('', `My papers in time order, from ${papers[0].date} to ${papers[papers.length - 1].date}. Press <b>Next paper</b> to walk the road, or click any sign.`);
+      line('', `My papers in time order, from ${papers[0].date} to ${papers[papers.length - 1].date}. Press <b>Next paper</b> to walk the road, or click a sign or a color label.`);
       return;
     }
     const p = papers[current];
@@ -1261,6 +1287,12 @@ function start(THREE) {
     paper.href = p.paper;
     paper.textContent = 'Read the paper';
     more.appendChild(paper);
+    if (p.project) {
+      const work = document.createElement('a');
+      work.href = p.project;
+      work.textContent = 'Project summary';
+      more.append(' \u00b7 ', work);
+    }
   }
 
   /* ---------- Moving around ---------- */
@@ -1277,6 +1309,7 @@ function start(THREE) {
 
   function goTo(index) {
     if (index < 0 || index >= papers.length) return;
+    if (only && papers[index].area !== only) light(null);
     const from = here;
     const to = stopAt(index);
     const leanFrom = lean(current);
@@ -1296,11 +1329,36 @@ function start(THREE) {
     showPanel();
   }
 
-  const next = () => goTo(current + 1);
-  const previous = () => goTo(current - 1);
+  // The neighbouring paper, within the lit area if there is one; -1 = none.
+  function step(way) {
+    for (let i = current + way; i >= 0 && i < papers.length; i += way) {
+      if (!only || papers[i].area === only) return i;
+    }
+    return -1;
+  }
+  const next = () => goTo(step(1));
+  const previous = () => goTo(step(-1));
+
+  // Light up one area: the signs of all other papers turn pale.
+  const labels = [...root.querySelectorAll('[data-area]')];
+  function light(area) {
+    only = area;
+    labels.forEach((label) => {
+      label.setAttribute('aria-pressed', String(label.dataset.area === only));
+      label.classList.toggle('is-pale', Boolean(only) && label.dataset.area !== only);
+    });
+  }
+  labels.forEach((label) => label.addEventListener('click', () => {
+    light(only === label.dataset.area ? null : label.dataset.area);
+    setMap(true);
+    showPanel();
+  }));
   button('next').addEventListener('click', next);
   button('prev').addEventListener('click', previous);
-  button('map').addEventListener('click', () => setMap(mapGoal === 0));
+  button('map').addEventListener('click', () => {
+    setMap(mapGoal === 0);
+    showPanel();
+  });
   stage.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight') next();
     else if (e.key === 'ArrowLeft') previous();

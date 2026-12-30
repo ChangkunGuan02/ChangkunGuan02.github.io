@@ -1,7 +1,7 @@
 {% assign road = site.data.paper_road %}
 <section class="paper-road" id="paper-road" aria-label="Publications as a 3D road">
-  <ul class="paper-road__key">
-    {% for area in road.areas %}<li style="background: {{ area.color }}">{{ area.name }}</li>{% endfor %}
+  <ul class="paper-road__key" aria-label="Light up the papers of one area">
+    {% for area in road.areas %}<li><button type="button" data-area="{{ area.key }}" aria-pressed="false" style="background: {{ area.color }}">{{ area.name }}</button></li>{% endfor %}
   </ul>
   <div class="paper-road__stage" tabindex="0" role="group" aria-label="3D road with one branch per paper. Use the left and right arrow keys to walk.">
     <p class="paper-road__loading">Loading the road&hellip;</p>
@@ -28,6 +28,7 @@
       "equal": {% if post.citation contains "Equal contribution" %}true{% else %}false{% endif %},
       "date": {{ post.date | date: "%b %Y" | jsonify }},
       "url": {{ post.url | jsonify }},
+      "project": {% if extra.project %}{{ extra.project | prepend: "/portfolio/" | append: "/" | jsonify }}{% else %}null{% endif %},
       "paper": {{ extra.link | default: post.paperurl | jsonify }}
     }{% unless forloop.last %},{% endunless %}{% endfor %}
   ]
