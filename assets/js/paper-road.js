@@ -1,27 +1,31 @@
 /* 3D road with all papers. Its landscape is the background of the whole front
-   page: sky and mountains behind the text, the road below it.
+   page: sky and mountains behind the text, the road below it. The landscape
+   follows the season and moves in the wind (see paper-road-nature.js).
    A small figure walks a road from the first paper to the newest one.
    Every paper has its own branch, with a house and a sign that always turns to
    the reader. If 3D is not available, the section hides itself and the list
    of papers below it opens instead. */
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+const NATURE_URL = new URL(`paper-road-nature.js${new URL(import.meta.url).search}`, import.meta.url);
+
+// Gives up after some seconds, so a blocked library or picture does not leave "Loading" on the page.
+const inTime = (work, seconds, what) => Promise.race([work, new Promise((_, reject) => {
+  setTimeout(() => reject(new Error(`${what} took too long`)), seconds * 1000);
+})]);
 
 const root = document.getElementById('paper-road');
 if (root) {
-  // Give up after 10 seconds, so a blocked library does not leave "Loading" on the page.
-  const tooSlow = new Promise((_, reject) => {
-    setTimeout(() => reject(new Error('3D library took too long')), 10000);
-  });
-  Promise.race([import(THREE_URL), tooSlow]).then(start).catch((err) => {
+  inTime(Promise.all([import(THREE_URL), import(NATURE_URL)]), 10, '3D library').then(start).catch((err) => {
     console.warn('3D road not available:', err);
     root.hidden = true;
+    document.body.classList.remove('road-page');
     const list = document.getElementById('paper-list');
     if (list) list.open = true;
   });
 }
 
-function start(THREE) {
+async function start([THREE, { createNature, PLANTS, SUN }]) {
   const data = JSON.parse(document.getElementById('paper-road-data').textContent);
   const papers = data.papers;
   const areas = Object.fromEntries(data.areas.map((a) => [a.key, a]));
@@ -33,7 +37,6 @@ function start(THREE) {
   const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
   const NAVY = '#003057';
   const GOLD = '#B3A369';
-  const PALE = new THREE.Color('#b4c49b');
 
   /* ---------- Small helpers ---------- */
   const clamp01 = (t) => Math.max(0, Math.min(1, t));
@@ -81,13 +84,19 @@ function start(THREE) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
-  const sky = document.createElement('canvas');
+  const season = document.documentElement.dataset.season || 'summer';
+  const phone = Math.min(window.screen.width, window.screen.height) < 600;       // gets smaller pictures
+  const nature = await inTime(createNature(THREE, renderer, season, phone), 40, 'pictures of the landscape');
+  const PALE = new THREE.Color(nature.now.pale);
+  const HAZE = new THREE.Color().setHex(0xdfe9f3, THREE.LinearSRGBColorSpace);      // mixed as it looks, not as light
   stage.textContent = '';
-  const picture = document.createElement('div');   // fades out at its edges (see the styles)
+  const picture = document.createElement('div');   // fades in over the still landscape
   picture.className = 'paper-road__picture';
-  picture.append(sky, renderer.domElement);
+  picture.addEventListener('animationend', () => document.body.classList.add('road-ready'));     // from now on the page goes on as a meadow below the road
+  picture.append(renderer.domElement);
   stage.append(picture);
   const camera = new THREE.PerspectiveCamera(MAP_VIEW, 1, 0.5, 500);
 
@@ -96,6 +105,7 @@ function start(THREE) {
   let here = 0;                  // distance walked along the road
   let facing = Math.PI / 2;
   let pose = 1;                  // 1 = one arm up towards the sign, 0 = walking
+  let stride = 0;                // how far the legs swing
   let walk = null;
   let map = 1;                   // 1 = whole road, 0 = next to the figure
   let mapGoal = 1;
@@ -103,10 +113,14 @@ function start(THREE) {
   const fits = (p, label) => (label.dataset.topic ? p.topics.includes(label.dataset.topic) : p.area === label.dataset.area);
   const shown = (p) => lit.every((label) => fits(p, label));
   let yaw = 0;                   // turned by dragging
+  let home = null;               // on the way back to the straight view
   let last = 0;
   let queued = false;
   let above = 0;                 // height of the page above the road, all sky and mountains
-  const BELOW = 250;             // the meadow goes on this far below the road
+  let canvas = [1, 1];           // size of the whole picture on the page
+  // The meadow goes on this far below the road (whole numbers, or the picture is not sharp). On wide pages the road
+  // starts down there; on extremely wide ones it must stay short, or the end of the road shows.
+  const below = (wide) => (wide > 3300 ? 250 : Math.round(Math.min(430, Math.max(250, wide * 0.3 - 200))));
 
   /* ---------- Where the road and the papers go ---------- */
   // Things further away are built slightly larger, so all signs look the same size.
@@ -184,10 +198,22 @@ function start(THREE) {
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
-    draw(c.getContext('2d'), w, h);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    t.paint = () => {
+      const ctx = c.getContext('2d');
+      ctx.save();
+      draw(ctx, w, h);
+      ctx.restore();
+      t.needsUpdate = true;
+    };
+    t.paint();
+    // When the graphics chip is reset, for example after sleep, the drawing is lost.
+    c.addEventListener('contextrestored', () => {
+      t.paint();
+      wake();
+    });
     return t;
   }
 
@@ -266,299 +292,6 @@ function start(THREE) {
     return { map, w: w / 200, h: h / 200 };
   });
 
-  // Morning sky and mountain ridges behind the land, paler the further away.
-  // The last ridge is so pale that the text can stand on it.
-  function paintSky(w, h, tall) {
-    seed = 5;
-    sky.width = w * 1.5;
-    sky.height = h * 1.5;
-    const ctx = sky.getContext('2d');
-    ctx.scale(1.5, 1.5);
-    const air = ctx.createLinearGradient(0, 0, 0, above + tall * 0.2);
-    air.addColorStop(0, '#d5e6f2');
-    air.addColorStop(0.55, '#e6f0f5');
-    air.addColorStop(1, '#f8f4ea');
-    ctx.fillStyle = air;
-    ctx.fillRect(0, 0, w, h);
-    const sunX = w * 0.86;
-    const sunY = above * 0.42;
-    const sun = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, 330);
-    sun.addColorStop(0, 'rgba(255, 244, 214, 1)');
-    sun.addColorStop(1, 'rgba(255, 244, 214, 0)');
-    ctx.fillStyle = sun;
-    ctx.fillRect(0, 0, w, h);
-    const slim = w < 600 ? 0.35 : 1;
-    const ridges = [
-      { base: 0.1, tall: Math.min(0.42, (above * 0.75) / tall, (w * 0.5) / tall), color: [207, 221, 231], f: 0.0024, p: 71, right: 1 },
-      { base: 0.13, tall: 0.24, color: [186, 206, 219], f: 0.0023, p: 3, right: 0.7 },
-      { base: 0.17, tall: 0.17, color: [165, 189, 204], f: 0.0029, p: 17, right: 0.3 },
-      { base: 0.21, tall: 0.12, color: [140, 168, 180], f: 0.0039, p: 31, right: 0 },
-      { base: 0.25, tall: 0.09, color: [118, 147, 146], f: 0.0056, p: 47, right: 0 },
-    ];
-    ridges.forEach((ridge) => {
-      const { color, f, p } = ridge;
-      const base = above + ridge.base * tall;
-      const rise = ridge.tall * tall;
-      const top = (x) => {
-        const sharp = 1 - Math.abs(2 * cloudy(x * f, p, 6) - 1);   // folds the noise into crests
-        const free = mix(1, 0.45 + ramp(0.55, 0.92, x / w), ridge.right * slim);   // higher where there is no text
-        return base - rise * (0.25 + 0.95 * sharp * sharp) * free;
-      };
-      const mist = ctx.createLinearGradient(0, base - rise, 0, base + 0.05 * tall);
-      mist.addColorStop(0, `rgb(${color})`);
-      mist.addColorStop(1, `rgb(${color.map((c) => Math.round(mix(c, 240, 0.72)))})`);
-      ctx.fillStyle = mist;
-      ctx.beginPath();
-      ctx.moveTo(0, h);
-      for (let x = 0; x <= w; x += 1) ctx.lineTo(x, top(x));
-      ctx.lineTo(w, h);
-      ctx.fill();
-    });
-    // Thin bands of cloud in the valleys.
-    for (let k = 0; k < 46; k += 1) {
-      const x = random() * w;
-      const y = above + (0.08 + random() * 0.18) * tall;
-      const wide = 90 + random() * 240;
-      const puff = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      puff.addColorStop(0, 'rgba(255, 255, 255, 0.34)');
-      puff.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(wide, 9 + random() * 16);
-      ctx.fillStyle = puff;
-      ctx.fillRect(-1, -1, 2, 2);
-      ctx.restore();
-    }
-  }
-
-  /* ---------- Grass, leaves and needles, drawn once and used everywhere ---------- */
-  function drawNature() {
-    seed = 21;
-    const grey = (v, a = 1) => `rgba(${Math.round(v * 250)}, ${Math.round(v * 255)}, ${Math.round(v * 225)}, ${a})`;
-
-    const grass = canvasTexture(1024, 1024, (ctx, w) => {
-      ctx.fillStyle = '#748f50';
-      ctx.fillRect(0, 0, w, w);
-      ctx.lineCap = 'round';
-      for (let k = 0; k < 42000; k += 1) {
-        const x = random() * w;
-        const y = random() * w;
-        const len = 5 + random() * 11;
-        const lean = (random() - 0.5) * 7;
-        const l = 28 + random() * 24;
-        ctx.strokeStyle = `hsla(${80 + random() * 28}, ${26 + random() * 16}%, ${l}%, 0.5)`;
-        ctx.lineWidth = 1 + random() * 1.4;
-        // Drawn again on the other side, so the tiles join without a seam.
-        [0, x < 20 ? w : x > w - 20 ? -w : null].forEach((dx) => [0, y < 20 ? w : y > w - 20 ? -w : null].forEach((dy) => {
-          if (dx === null || dy === null) return;
-          ctx.beginPath();
-          ctx.moveTo(x + dx, y + dy);
-          ctx.lineTo(x + dx + lean, y + dy - len);
-          ctx.stroke();
-        }));
-      }
-    });
-    const gravel = canvasTexture(256, 256, (ctx, w) => {
-      ctx.fillStyle = '#e4e4e4';
-      ctx.fillRect(0, 0, w, w);
-      for (let k = 0; k < 9000; k += 1) {
-        const v = 170 + Math.floor(random() * 85);
-        ctx.fillStyle = `rgba(${v}, ${v}, ${v}, 0.5)`;
-        ctx.fillRect(random() * w, random() * w, 1 + random() * 2, 1 + random() * 2);
-      }
-    });
-    [grass, gravel].forEach((t) => {
-      t.wrapS = THREE.RepeatWrapping;
-      t.wrapT = THREE.RepeatWrapping;
-    });
-
-    const leafPicture = cutOut('#c3c9ac', (ctx, w) => {
-      for (let k = 0; k < 230; k += 1) {
-        const a = random() * 6.28;
-        const d = Math.sqrt(random()) * 104;
-        ctx.save();
-        ctx.translate(w / 2 + Math.cos(a) * d, w / 2 + Math.sin(a) * d);
-        ctx.rotate(random() * 6.28);
-        ctx.fillStyle = grey(0.68 + random() * 0.32);
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 9 + random() * 9, 4 + random() * 5, 0, 0, 6.28);
-        ctx.fill();
-        ctx.restore();
-      }
-    });
-    const needlePicture = cutOut('#b4bba2', (ctx, w) => {
-      ctx.lineCap = 'round';
-      const twig = (x, y, angle, len, depth) => {
-        const ex = x + Math.cos(angle) * len;
-        const ey = y + Math.sin(angle) * len;
-        for (let k = 0; k < len / 2.2; k += 1) {
-          const t = k / (len / 2.2);
-          const px = mix(x, ex, t);
-          const py = mix(y, ey, t);
-          [-1, 1].forEach((side) => {
-            const b = angle + side * (0.7 + random() * 0.4);
-            const reach = (depth ? 15 : 20) * (1 - t * 0.5);
-            ctx.strokeStyle = grey(0.5 + random() * 0.5);
-            ctx.lineWidth = 2.6;
-            ctx.beginPath();
-            ctx.moveTo(px, py);
-            ctx.lineTo(px + Math.cos(b) * reach, py + Math.sin(b) * reach);
-            ctx.stroke();
-          });
-          if (!depth && k % 9 === 4) [-1, 1].forEach((side) => twig(px, py, angle + side * 0.75, 78 * (1 - t * 0.75), 1));
-        }
-      };
-      twig(4, w / 2, 0, 238, 0);
-    });
-
-    // One picture for the colour and one for the outline, so leaves have no dark rim.
-    function cutOut(fill, draw) {
-      const c = document.createElement('canvas');
-      c.width = 256;
-      c.height = 256;
-      draw(c.getContext('2d'), 256);
-      const paintOn = (back, white) => canvasTexture(256, 256, (ctx, w) => {
-        ctx.drawImage(c, 0, 0);
-        if (white) {
-          ctx.globalCompositeOperation = 'source-in';
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, w, w);
-        }
-        ctx.globalCompositeOperation = 'destination-over';
-        ctx.fillStyle = back;
-        ctx.fillRect(0, 0, w, w);
-      });
-      const outline = paintOn('#000000', true);
-      outline.colorSpace = THREE.NoColorSpace;
-      return { map: paintOn(fill, false), alphaMap: outline };
-    }
-
-    // Light falls on leaves as on a rounded crown, on both sides of each leaf.
-    function foliage(picture) {
-      const m = new THREE.MeshStandardMaterial({ ...picture, alphaTest: picture ? 0.4 : 0, vertexColors: true, side: THREE.DoubleSide, roughness: 1 });
-      m.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
-          'float faceDirection = 1.0;\nvec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;');
-      };
-      return m;
-    }
-    function gather(cards) {
-      const g = new THREE.BufferGeometry();
-      const flat = (key, size) => g.setAttribute(key, new THREE.BufferAttribute(new Float32Array(cards.flatMap((c) => c[key])), size));
-      flat('position', 3);
-      flat('normal', 3);
-      flat('uv', 2);
-      flat('color', 3);
-      const index = [];
-      cards.forEach((_, i) => index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2));
-      g.setIndex(index);
-      return g;
-    }
-    const V = (x, y, z) => new THREE.Vector3(x, y, z);
-
-    // A crown of leaf clusters around a few round boughs.
-    function crown(boughs, cards, size) {
-      const low = Math.min(...boughs.map((b) => b[1] - b[3]));
-      const high = Math.max(...boughs.map((b) => b[1] + b[3]));
-      const heart = V(0, mix(low, high, 0.35), 0);
-      return gather(Array.from({ length: cards }, (_, i) => {
-        const b = boughs[i % boughs.length];
-        const dir = V(random() * 2 - 1, random() * 1.7 - 0.7, random() * 2 - 1).normalize();
-        const c = V(b[0], b[1], b[2]).addScaledVector(dir, b[3] * (0.62 + random() * 0.38));
-        const out = dir.clone().add(V(random() - 0.5, random() - 0.5, random() - 0.5)).normalize();
-        const right = V(0, 1, 0.01).cross(out).normalize().applyAxisAngle(out, random() * 6.28);
-        const up = out.clone().cross(right);
-        const half = (size * (0.75 + random() * 0.5)) / 2;
-        const card = { position: [], normal: [], uv: [], color: [] };
-        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([u, v]) => {
-          const q = c.clone().addScaledVector(right, u * half).addScaledVector(up, v * half);
-          const n = q.clone().sub(heart).normalize();
-          const dark = mix(0.58, 1.1, ramp(low, high, q.y)) * mix(0.82, 1, clamp01(q.distanceTo(heart) / (high - low)));
-          card.position.push(q.x, q.y, q.z);
-          card.normal.push(n.x, n.y, n.z);
-          card.uv.push((u + 1) / 2, (v + 1) / 2);
-          card.color.push(dark, dark, dark);
-        });
-        return card;
-      }));
-    }
-    // Pine: rings of drooping branches, shorter towards the top.
-    function pineTree() {
-      const cards = [];
-      const rings = 12;
-      for (let r = 0; r < rings; r += 1) {
-        const t = r / (rings - 1);
-        const y = mix(0.75, 3.35, t);
-        const reach = mix(1.05, 0.2, t ** 0.85);
-        const count = Math.round(mix(11, 5, t));
-        for (let k = 0; k < count; k += 1) {
-          const a = ((k + random() * 0.6) / count) * 6.28 + r;
-          const dir = V(Math.cos(a), 0, Math.sin(a));
-          const side = V(-dir.z, 0, dir.x);
-          const long = reach * (0.85 + random() * 0.3);
-          const drop = long * (0.42 + random() * 0.2);
-          const half = long * 0.46;
-          const tilt = (random() - 0.5) * 0.5;
-          const card = { position: [], normal: [], uv: [], color: [] };
-          [[0, -1], [1, -1], [0, 1], [1, 1]].forEach(([u, v]) => {
-            const q = V(0, y + 0.12, 0).addScaledVector(dir, u * long).addScaledVector(side, v * half);
-            q.y += -u * drop + v * half * tilt;
-            const n = dir.clone().multiplyScalar(0.8).add(V(0, 0.75, 0)).addScaledVector(side, v * 0.3).normalize();
-            const dark = mix(0.42, 1.1, u * 0.65 + t * 0.35);
-            card.position.push(q.x, q.y, q.z);
-            card.normal.push(n.x, n.y, n.z);
-            card.uv.push(u, (v + 1) / 2);
-            card.color.push(dark, dark, dark);
-          });
-          cards.push(card);
-        }
-      }
-      return gather(cards);
-    }
-    // A few blades of grass, darker at the root.
-    function tuftOfGrass() {
-      const g = new THREE.BufferGeometry();
-      const position = [];
-      const normal = [];
-      const color = [];
-      for (let k = 0; k < 6; k += 1) {
-        const a = random() * 6.28;
-        const x = (random() - 0.5) * 0.16;
-        const z = (random() - 0.5) * 0.16;
-        const tall = 0.13 + random() * 0.15;
-        const lean = 0.03 + random() * 0.09;
-        const w = 0.012 + random() * 0.008;
-        position.push(x - Math.sin(a) * w, 0, z + Math.cos(a) * w, x + Math.sin(a) * w, 0, z - Math.cos(a) * w, x + Math.cos(a) * lean, tall, z + Math.sin(a) * lean);
-        normal.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
-        color.push(0.6, 0.62, 0.52, 0.6, 0.62, 0.52, 0.98, 1, 0.8);
-      }
-      g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-      g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
-      return g;
-    }
-    const pole = (top, foot, tall) => new THREE.CylinderGeometry(top, foot, tall, 8).translate(0, tall / 2, 0);
-
-    return {
-      grass,
-      gravel,
-      leaves: foliage(leafPicture),
-      needles: foliage(needlePicture),
-      blade: foliage(null),
-      crowns: [
-        crown([[0, 1.75, 0, 0.72], [0.45, 1.45, 0.2, 0.5], [-0.42, 1.5, -0.15, 0.52], [0.05, 1.4, -0.45, 0.45], [-0.1, 1.35, 0.45, 0.45]], 150, 0.62),
-        crown([[0, 1.95, 0, 0.6], [0.3, 1.5, 0.25, 0.55], [-0.35, 1.55, 0.1, 0.5], [0.1, 1.2, -0.35, 0.42]], 130, 0.58),
-        crown([[0.1, 1.6, 0, 0.7], [-0.55, 1.4, 0.1, 0.46], [0.6, 1.35, -0.1, 0.46], [0, 1.3, 0.5, 0.46], [0.1, 2.05, -0.1, 0.42]], 150, 0.6),
-      ],
-      shrub: crown([[0, 0.45, 0, 0.55], [0.4, 0.35, 0.1, 0.4], [-0.38, 0.35, -0.1, 0.42]], 60, 0.55),
-      pine: pineTree(),
-      trunk: pole(0.06, 0.12, 1.5),
-      pineTrunk: pole(0.03, 0.1, 3),
-      tuft: tuftOfGrass(),
-    };
-  }
-  const art = drawNature();
-
   /* ---------- Rounded solids ---------- */
   // A solid with rounded corners (r) and soft edges (soft).
   function rounded(corners, d, r, soft) {
@@ -579,9 +312,144 @@ function start(THREE) {
     const g = new THREE.ExtrudeGeometry(shape, {
       depth: d - 2 * soft, curveSegments: 10, bevelEnabled: soft > 0, bevelThickness: soft, bevelSize: soft, bevelOffset: -soft, bevelSegments: 5,
     });
-    return g.translate(0, 0, soft - d / 2);
+    return roundLight(g.translate(0, 0, soft - d / 2));
+  }
+  // Curves are made of flat pieces. Pieces that meet in a wide angle share their light and look round; edges stay sharp.
+  function roundLight(g) {
+    const { position, normal } = g.attributes;
+    const meet = new Map();
+    const corners = Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i));
+    const place = (p) => `${Math.round(p.x * 1e4)},${Math.round(p.y * 1e4)},${Math.round(p.z * 1e4)}`;
+    const pieces = corners.map((p, i) => {
+      const [a, b, c] = corners.slice(i - (i % 3), i - (i % 3) + 3);
+      const large = c.clone().sub(b).cross(a.clone().sub(b));       // large pieces count more
+      const piece = { large, facing: large.clone().normalize() };
+      meet.set(place(p), [...(meet.get(place(p)) || []), piece]);
+      return piece;
+    });
+    pieces.forEach(({ facing }, i) => {
+      const sum = new THREE.Vector3();
+      meet.get(place(corners[i])).forEach((other) => { if (other.facing.dot(facing) > 0.7) sum.add(other.large); });
+      normal.setXYZ(i, ...sum.normalize());
+    });
+    return g;
   }
   const block = (w, h, d, r, soft = 0) => rounded([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], d, r, soft);
+
+  // Several solids as one; a part can have its own colour: [geometry, colour].
+  function merge(parts) {
+    const g = new THREE.BufferGeometry();
+    const position = [];
+    const normal = [];
+    const color = [];
+    const index = [];
+    const tint = new THREE.Color();
+    parts.forEach(([part, paint = '#ffffff']) => {
+      const first = position.length / 3;
+      const count = part.attributes.position.count;
+      tint.set(paint);
+      position.push(...part.attributes.position.array);
+      normal.push(...part.attributes.normal.array);
+      for (let i = 0; i < count; i += 1) color.push(tint.r, tint.g, tint.b);
+      if (part.index) index.push(...Array.from(part.index.array, (i) => i + first));
+      else for (let i = 0; i < count; i += 1) index.push(first + i);
+    });
+    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+    g.setIndex(index);
+    return g;
+  }
+
+  // A tuft of grass: thin curved blades, darker at the root.
+  const tuft = (() => {
+    seed = 21;
+    const g = new THREE.BufferGeometry();
+    const position = [];
+    const color = [];
+    const index = [];
+    for (let k = 0; k < 10; k += 1) {
+      const a = random() * 6.28;
+      const x = (random() - 0.5) * 0.22;
+      const z = (random() - 0.5) * 0.22;
+      const tall = 0.13 + random() * 0.19;
+      const over = 0.04 + random() * 0.12;
+      const thin = 0.006 + random() * 0.006;
+      const first = position.length / 3;
+      [0, 0.4, 0.75].forEach((t) => [-1, 1].forEach((side) => {
+        const half = thin * (1 - t * 0.55) * side;
+        position.push(x + Math.cos(a) * over * t * t - Math.sin(a) * half, tall * t, z + Math.sin(a) * over * t * t + Math.cos(a) * half);
+        const light = mix(0.45, 1.05, t);
+        color.push(light, light, light * 0.9);
+      }));
+      position.push(x + Math.cos(a) * over, tall * 0.97, z + Math.sin(a) * over);
+      color.push(1.15, 1.15, 1);
+      [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6].forEach((i) => index.push(first + i));
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(position.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+    g.setIndex(index);
+    return g;
+  })();
+
+  /* ---------- Winter: caps of snow and icicles ---------- */
+  const snow = new THREE.MeshLambertMaterial({ color: '#e4ebf5', toneMapped: false });
+  // Clear ice: pale inside, deeper blue towards the edges, with a streak of light.
+  const ice = new THREE.MeshLambertMaterial({ transparent: true, toneMapped: false });
+  ice.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+  vec3 face = normalize(vNormal);
+  float rim = 1.0 - abs(dot(face, normalize(vViewPosition)));
+  outgoingLight = mix(vec3(0.58, 0.79, 0.92), vec3(0.16, 0.36, 0.55), rim * rim) + 0.45 * smoothstep(0.22, 0.05, abs(face.x + 0.3));
+  diffuseColor.a = mix(0.78, 0.96, rim);
+#include <opaque_fragment>`);
+  };
+
+  // Snow on the upper edge of a board of size w x h with corner radius r.
+  function snowOn(w, h, r, thick, luck) {
+    const top = (x) => h - r + Math.sqrt(Math.max(0, r * r - Math.max(0, Math.abs(x) - w / 2 + r) ** 2));
+    const wide = w / 2 - r * 0.3;
+    const xs = Array.from({ length: 41 }, (_, i) => wide * (i / 20 - 1));
+    const shape = new THREE.Shape();
+    xs.forEach((x, i) => {
+      const bulge = Math.sqrt(1 - Math.min(1, (x / wide) ** 6)) * thick * (0.62 + 0.75 * noise(x * 1.4 + luck * 7.3, luck));
+      if (i) shape.lineTo(x, top(x) + bulge);
+      else shape.moveTo(x, top(x));
+    });
+    xs.reverse().forEach((x) => shape.lineTo(x, top(x) - 0.03));
+    return new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.045, bevelSize: 0.03, bevelOffset: -0.02, bevelSegments: 4 }).translate(0, 0, -0.07);
+  }
+  const snowRoof = rounded([[-1.09, -0.02], [-1.05, 0.12], [0, 0.95], [1.05, 0.12], [1.09, -0.02], [0, 0.8]], 1.5, 0.08, 0.05);
+  // A row of icicles below a line.
+  function icicles(w, count, long, luck) {
+    return merge(Array.from({ length: count }, (_, k) => {
+      const [a, b, c] = [hash(k, luck), hash(k + 0.5, luck + 3), hash(k + 0.25, luck + 7)];
+      const len = long * (0.25 + 0.75 * a * a);
+      return [new THREE.ConeGeometry(0.02 + 0.08 * len, len, 9).rotateX(Math.PI).translate(((k + 0.2 + 0.6 * b) / count - 0.5) * w, -len / 2, (c - 0.5) * 0.06)];
+    }));
+  }
+
+  /* ---------- Autumn: a pumpkin ---------- */
+  const pumpkin = (() => {
+    const flesh = new THREE.SphereGeometry(1, 60, 24);
+    const { position } = flesh.attributes;
+    const groove = [];
+    for (let i = 0; i < position.count; i += 1) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      const deep = (1 - Math.abs(Math.sin(Math.atan2(z, x) * 5))) ** 2.2;
+      const r = 1 - 0.13 * deep;
+      const dent = 0.24 * Math.exp(-((x * x + z * z) / 0.09));
+      position.setXYZ(i, x * r, (y - Math.sign(y) * dent) * 0.76 * (1 - 0.06 * deep), z * r);
+      groove.push(1 - 0.45 * deep);
+    }
+    flesh.computeVertexNormals();
+    const stem = new THREE.CylinderGeometry(0.07, 0.15, 0.42, 9, 4).translate(0, 0.72, 0);
+    for (let i = 0; i < stem.attributes.position.count; i += 1) stem.attributes.position.setX(i, stem.attributes.position.getX(i) + Math.max(0, stem.attributes.position.getY(i) - 0.6) ** 1.5 * 0.55);
+    const g = merge([[flesh, '#dc6d17'], [stem, '#6f6b3c']]);
+    groove.forEach((light, i) => [0, 1, 2].forEach((k) => { g.attributes.color.array[i * 3 + k] *= light * (k ? light : 1); }));
+    return g;
+  })();
 
   /* ---------- The walking figure: a little pig hero, dressed like the picture above it ---------- */
   function pigHero() {
@@ -650,7 +518,215 @@ function start(THREE) {
     });
     part(ball, paint('#ee8590'), [0, 1.51, 0.51], [0.19, 0.135, 0.13]);
     part(new THREE.TorusGeometry(0.2, 0.02, 8, 28, 2), black, [0, 1.5, 0.47], undefined, [0.3, 0, Math.PI * 1.5 - 1]);
-    return { me, legs, arms };
+    return { me, legs, arms, ...dress({ part, ball, legs, arms, me, lens }) };
+  }
+
+  /* ---------- Its clothes: warm in winter, flowers in spring, a straw hat in summer, a beret in autumn ---------- */
+  // Knitted wool in stripes. Every pattern is made only once.
+  const wools = {};
+  function knit(colors, across, along) {
+    const pattern = [colors, across, along].join();
+    if (wools[pattern]) return wools[pattern];
+    const t = canvasTexture(128, 128, (ctx) => {
+      for (let y = 0; y < 8; y += 1) {
+        for (let x = 0; x < 8; x += 1) {
+          ctx.fillStyle = colors[Math.floor((y / 8) * colors.length)];
+          ctx.fillRect(x * 16, y * 16, 16, 16);
+          [-1, 1].forEach((side) => {
+            ctx.save();
+            ctx.translate(x * 16 + 8 + side * 4, y * 16 + 8);
+            ctx.rotate(side * -0.45);
+            const light = ctx.createLinearGradient(-4, 0, 4, 0);
+            light.addColorStop(0, 'rgba(0, 0, 0, 0.28)');
+            light.addColorStop(0.5, 'rgba(255, 255, 255, 0.2)');
+            light.addColorStop(1, 'rgba(0, 0, 0, 0.28)');
+            ctx.fillStyle = light;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 3.8, 9.5, 0, 0, 6.29);
+            ctx.fill();
+            ctx.restore();
+          });
+        }
+      }
+    });
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(across, along);
+    wools[pattern] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, side: THREE.DoubleSide });
+    return wools[pattern];
+  }
+
+  function dress({ part, ball, legs, arms, me, lens }) {
+    const paint = (color, roughness = 0.9) => new THREE.MeshStandardMaterial({ color, roughness });
+    const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
+    const lying = [Math.PI / 2, 0, 0];
+    const moving = [];
+    let top = 2.32;                        // the pin with the portrait starts above the hat
+
+    // Fur and pompoms: a solid covered with short soft hairs.
+    function furry(geometry, hairs, long) {
+      const { position, normal } = geometry.attributes;
+      const up = new THREE.Vector3(0, 1, 0);
+      const out = new THREE.Vector3();
+      const turn = new THREE.Quaternion();
+      const parts = [[geometry]];
+      for (let i = 0; i < hairs; i += 1) {
+        const k = Math.floor(random() * position.count);
+        const hair = new THREE.ConeGeometry(long * 0.2, long * (0.7 + random() * 0.6), 3, 1, true).translate(0, long * 0.3, 0);
+        out.fromBufferAttribute(normal, k);
+        const { normal: light, position: at } = hair.attributes;
+        for (let j = 0; j < light.count; j += 1) light.setXYZ(j, out.x, out.y, out.z);      // lit like the solid below
+        turn.setFromUnitVectors(up, out.add(new THREE.Vector3(random() - 0.5, random() - 0.7, random() - 0.5).multiplyScalar(0.9)).normalize());
+        for (let j = 0; j < at.count; j += 1) {
+          out.fromBufferAttribute(at, j).applyQuaternion(turn);
+          at.setXYZ(j, out.x + position.getX(k), out.y + position.getY(k), out.z + position.getZ(k));
+        }
+        parts.push([hair]);
+      }
+      return merge(parts);
+    }
+    // Boots and gloves cover the red suit.
+    const shoes = (color, rim) => legs.forEach((leg) => {
+      part(ball, color, [0, -0.375, 0.055], [0.19, 0.15, 0.25], undefined, leg);
+      part(new THREE.CylinderGeometry(0.165, 0.16, 0.15, 24), color, [0, -0.27, 0], undefined, undefined, leg);
+      part(rim[0], rim[1], [0, -0.19, 0], undefined, lying, leg);
+    });
+    // The end of a scarf, blown by the wind: a chain of short pieces. It lies on the round body,
+    // never in it, and shows its broad side.
+    function ribbon(material, from, { long, wide, lag, light, skin }) {
+      const pieces = 10;
+      const g = new THREE.PlaneGeometry(1, 1, 1, pieces);
+      const m = part(g, material, [0, 0, 0]);
+      m.frustumCulled = false;
+      const at = g.attributes.position;
+      const p = new THREE.Vector3();
+      const dir = new THREE.Vector3();
+      const flat = new THREE.Vector3();
+      let behind = 0;                      // on a trip the ends fly behind the back
+      moving.push(({ time, wind, strength, pace, reader }) => {
+        behind += (pace - behind) * 0.3;
+        p.set(from[0] + 0.3 * Math.sin(behind * Math.PI), from[1], mix(from[2], -0.42, behind));
+        for (let i = 0; i <= pieces; i += 1) {
+          const k = i / pieces;
+          const wave = Math.sin(time * 6.3 - i * 0.77 + lag) * (0.1 + 0.3 * strength) * k;
+          const lift = Math.min(1.45, light * (0.15 + 1.05 * strength) * (0.65 + 0.5 * k) + wave);     // 0 = hangs down
+          const side = Math.sin(time * 4.1 - i * 0.54 + lag * 2) * 0.25 * strength;
+          dir.set(wind.x * Math.sin(lift) - wind.z * side, -Math.cos(lift), wind.z * Math.sin(lift) + wind.x * side).normalize();
+          if (i) p.addScaledVector(dir, long / pieces);
+          const out = flat.set(p.x / 0.46, (p.y - 0.82) / 0.48, p.z / 0.42).length();          // 1 = the skin of the body
+          if (out < skin) p.set(p.x * (skin / out), 0.82 + (p.y - 0.82) * (skin / out), p.z * (skin / out));
+          const free = clamp01((out - skin) / 0.4);
+          flat.set(p.x / 0.21, (p.y - 0.82) / 0.23, p.z / 0.18).normalize().lerp(reader, free);
+          flat.cross(dir).normalize().applyAxisAngle(dir, 0.45 * free * Math.sin(time * 2.7 - i * 0.4 + lag));
+          [-0.5, 0.5].forEach((half, c) => at.setXYZ(i * 2 + c, p.x + flat.x * half * wide, p.y + flat.y * half * wide, p.z + flat.z * half * wide));
+        }
+        at.needsUpdate = true;
+        g.computeVertexNormals();
+      });
+    }
+    function scarf(material, ends) {
+      part(new THREE.TorusGeometry(0.35, 0.105, 14, 44), material, [0, 1.19, 0.01], [1, 1, 1.05], [Math.PI / 2 - 0.06, 0, 0]);
+      part(ball, material, [0.17, 1.13, 0.37], [0.12, 0.11, 0.08], [0, 0, 0.4]);
+      ribbon(ends, [0.15, 1.1, 0.42], { long: 0.6, wide: 0.19, lag: 0, light: 0.45, skin: 1.19 });
+      ribbon(ends, [0.2, 1.12, 0.45], { long: 0.56, wide: 0.19, lag: 1.9, light: 1.15, skin: 1.28 });
+    }
+    // Small blossoms and leaves around a ring.
+    function flowers(count, radius, colors, size) {
+      const parts = [];
+      for (let i = 0; i < count; i += 1) {
+        const a = (i / count) * Math.PI * 2;
+        const place = (geometry, x, y, z) => geometry.translate(x, y, z).rotateX(0.8).translate(0, 0, radius).rotateY(a);      // the blossoms face outwards
+        const color = colors[i % colors.length];
+        for (let k = 0; k < 5; k += 1) {
+          const b = (k / 5) * Math.PI * 2 + i;
+          parts.push([place(new THREE.SphereGeometry(1, 10, 8).scale(size * 0.62, size * 0.25, size * 0.62), Math.cos(b) * size * 0.75, 0.02, Math.sin(b) * size * 0.75), color]);
+        }
+        parts.push([place(new THREE.SphereGeometry(size * 0.42, 10, 8), 0, 0.045, 0), color === '#ffffff' ? '#f2c230' : '#fff3c4']);
+        const c = a + Math.PI / count;
+        [-1, 1].forEach((k) => parts.push([new THREE.SphereGeometry(1, 10, 6).scale(size * 0.45, size * 0.16, size * 1.05).rotateY(k * 0.7).rotateX(0.3).translate(0, k * 0.02, radius).rotateY(c), k > 0 ? '#5d8f3c' : '#487a33']));
+      }
+      return merge(parts);
+    }
+
+    if (season === 'winter') {
+      const wool = knit(['#12406b', '#12406b', '#12406b', '#f2ead2', '#c9a94e', '#f2ead2'], 14, 2);
+      const ends = knit(['#12406b', '#f2ead2', '#c9a94e', '#f2ead2'], 1.4, 2);
+      const cap = knit(['#12406b', '#12406b', '#f2ead2', '#c9a94e', '#f2ead2', '#12406b'], 12, 1.6);
+      const fur = paint('#f7f5ef', 1);
+      const ring = (r, thick, hairs) => furry(new THREE.TorusGeometry(r, thick, 12, 60), hairs, thick * 0.75);
+      const tilt = -0.14;
+      part(new THREE.SphereGeometry(1, 44, 22, 0, Math.PI * 2, 0, Math.PI * 0.34), cap, [0, 1.62, -0.03], [0.62, 0.72, 0.61], [tilt, 0, 0]);
+      part(ring(0.535, 0.075, 900), fur, [0, 1.965, -0.08], undefined, [Math.PI / 2 + tilt, 0, 0]);
+      part(furry(new THREE.IcosahedronGeometry(0.115, 4), 700, 0.075), fur, [0, 2.4, -0.14]);
+      [-1, 1].forEach((k) => part(furry(new THREE.SphereGeometry(0.2, 28, 20).scale(0.62, 1.15, 0.95), 900, 0.045), fur, [k * 0.62, 1.55, 0.02]));
+      scarf(wool, ends);
+      part(ring(0.38, 0.055, 700), fur, [0, 0.52, 0], [1, 0.92, 1], lying);
+      const gloves = paint('#12406b');
+      arms.forEach((arm, i) => {
+        const k = i ? 1 : -1;
+        part(ball, gloves, [k * 0.175, -0.44, 0.03], [0.135, 0.155, 0.135], undefined, arm);
+        part(ball, gloves, [k * 0.09, -0.41, 0.12], [0.05, 0.075, 0.05], [0.4, 0, 0], arm);
+        part(ring(0.105, 0.045, 260), fur, [k * 0.125, -0.3, 0.025], undefined, [Math.PI / 2, k * -0.35, 0], arm);
+      });
+      shoes(paint('#7a4f30'), [ring(0.15, 0.045, 300), fur]);
+      // Its breath in the cold air: soft little clouds.
+      const breath = [0, 1, 2].map(() => {
+        const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: mist, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+        me.add(puff);
+        return puff;
+      });
+      moving.push(({ time, wind }) => breath.forEach((puff, i) => {
+        const age = ((time + i * 0.22) % 3.4) / 1.5;
+        puff.visible = age < 1;
+        puff.position.set(wind.x * age * 0.3, 1.47 + age * 0.22, 0.66 + age * 0.42 + wind.z * age * 0.3);
+        puff.scale.setScalar(0.12 + age * 0.4);
+        puff.material.opacity = 0.8 * Math.sin(Math.min(1, age) * Math.PI) ** 1.5;
+      }));
+      top = 2.74;
+    } else if (season === 'spring') {
+      part(flowers(13, 0.535, ['#ffffff', '#f6b3c8', '#ffffff', '#f7d95a'], 0.085), painted, [0, 1.92, -0.05], undefined, [-0.14, 0, 0]);
+      const cloth = paint('#7fb069');
+      part(new THREE.TorusGeometry(0.345, 0.062, 12, 40), cloth, [0, 1.2, 0], undefined, lying);
+      part(rounded([[-0.2, 0.05], [0.2, 0.05], [0, -0.24]], 0.035, 0.05, 0.012), cloth, [0, 1.14, 0.385], undefined, [-0.24, 0, 0]);
+      part(ball, cloth, [0, 1.17, 0.4], [0.06, 0.05, 0.045]);
+      shoes(paint('#f2c230', 0.35), [new THREE.TorusGeometry(0.165, 0.022, 10, 30), paint('#e0ac1c', 0.4)]);
+      top = 2.38;
+    } else if (season === 'summer') {
+      const straw = knit(['#e2c27e', '#d9b56c', '#ecd196'], 18, 5);
+      const profile = [[0, 0.44], [0.2, 0.44], [0.38, 0.41], [0.49, 0.31], [0.53, 0.16], [0.55, 0], [0.66, -0.02], [0.82, -0.005], [0.93, 0.045], [0.94, 0.03], [0.82, -0.03], [0.66, -0.045], [0.54, -0.03]];
+      const hat = new THREE.LatheGeometry(new THREE.SplineCurve(profile.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(60), 48);
+      part(hat, straw, [0, 1.93, -0.1], undefined, [-0.26, 0, 0]);
+      part(new THREE.CylinderGeometry(0.538, 0.557, 0.12, 48, 1, true), paint('#003057', 0.7), [0, 1.995, -0.117], undefined, [-0.26, 0, 0]);
+      part(flowers(16, 0.385, ['#f2776b', '#ffffff', '#f7d95a', '#f59ac0'], 0.08), painted, [0, 1.17, 0.03], [1, 1, 1.05], [0.12, 0, 0]);
+      lens.color.set('#16202c');
+      lens.roughness = 0.12;
+      top = 2.52;
+    } else {
+      const wool = knit(['#c9662b', '#c9662b', '#f0dfb8', '#8d3b22'], 14, 2);
+      const ends = knit(['#c9662b', '#f0dfb8', '#8d3b22', '#c9662b'], 1.4, 2);
+      const felt = paint('#7b4a2c', 0.95);
+      part(ball, felt, [0.05, 2.06, -0.08], [0.69, 0.25, 0.66], [-0.16, 0, -0.1]);
+      part(new THREE.TorusGeometry(0.53, 0.05, 12, 40), felt, [0, 1.94, -0.06], undefined, [Math.PI / 2 - 0.16, 0, 0]);
+      part(new THREE.CapsuleGeometry(0.025, 0.05, 4, 8), felt, [0.07, 2.33, -0.1]);
+      scarf(wool, ends);
+      shoes(paint('#5d3a24', 0.6), [new THREE.TorusGeometry(0.15, 0.035, 10, 30), paint('#d8b98a')]);
+      top = 2.48;
+    }
+
+    // Called for every picture: what hangs loose follows the wind and the pace of the figure.
+    const wind = new THREE.Vector3();
+    const reader = new THREE.Vector3();    // where the reader is
+    const upright = new THREE.Vector3(0, 1, 0);
+    const flow = (time, turned, pace) => {
+      const g = 0.5 + 0.35 * Math.sin(time * 0.9) + 0.2 * Math.sin(time * 2.3 + 1);
+      wind.set(1, 0, 0.15).applyAxisAngle(upright, -turned);
+      wind.z -= pace * 1.4;                // its own speed blows from the front
+      wind.normalize();
+      reader.set(0, 0, 1).applyAxisAngle(upright, -turned);
+      const strength = Math.min(1, 0.25 + 0.45 * g + pace * 0.5);
+      moving.forEach((move) => move({ time, wind, strength, pace, reader }));
+    };
+    return { flow, top };
   }
 
   /* ---------- Its little open car, for long trips ---------- */
@@ -710,10 +786,15 @@ function start(THREE) {
       part(new THREE.TorusGeometry(0.33, 0.07, 10, 24, Math.PI), body, [k * 0.64, 0.31, z], undefined, [0, Math.PI / 2, 0]);
       return wheel;
     });
+    if (season === 'winter') {
+      part(ball, snow, [0, 0.845, 0.86], [0.4, 0.09, 0.32]);
+      part(ball, snow, [0, 0.86, -0.86], [0.42, 0.09, 0.3]);
+    }
     return { car, wheels };
   }
 
   // The picture on the pin above the figure.
+  const photo = new Image();
   const portrait = canvasTexture(512, 608, (ctx) => {
     ctx.fillStyle = NAVY;
     ctx.beginPath();
@@ -724,19 +805,28 @@ function start(THREE) {
     ctx.beginPath();
     ctx.arc(256, 252, 248, 0, Math.PI * 2);
     ctx.fill();
-  });
-  const photo = new Image();
-  photo.onload = () => {
-    const ctx = portrait.image.getContext('2d');
+    if (!photo.naturalWidth) return;           // not loaded yet
     ctx.beginPath();
     ctx.arc(256, 252, 222, 0, Math.PI * 2);
     ctx.clip();
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(photo, 4, 0, 102, 102, 34, 30, 444, 444);   // without the caption
-    portrait.needsUpdate = true;
+  });
+  photo.onload = () => {
+    portrait.paint();
     wake();
   };
   photo.src = data.photo;
+
+  // A soft little cloud, for its breath in winter.
+  const mist = canvasTexture(64, 64, (ctx) => {
+    const soft = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    soft.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+    soft.addColorStop(0.4, 'rgba(255, 255, 255, 0.45)');
+    soft.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = soft;
+    ctx.fillRect(0, 0, 64, 64);
+  });
 
   /* ---------- Building the landscape ---------- */
   function build(narrow) {
@@ -747,10 +837,12 @@ function start(THREE) {
     const startAt = Math.max(1, spots[0].at - (narrow ? 2.6 : 4.4));
     seed = 7;
 
+    const { now } = nature;
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog('#dce9f0', 1, 1000);
-    scene.add(new THREE.HemisphereLight('#dcebf5', '#8f9a68', 1.9));
-    const sun = new THREE.DirectionalLight('#ffe9c4', 3.1);
+    scene.add(nature.backdrop, nature.falling, nature.fade);
+    scene.fog = new THREE.Fog(now.haze, 1, 1000);
+    scene.add(new THREE.HemisphereLight(...now.air));
+    const sun = new THREE.DirectionalLight(...now.sun);
     sun.castShadow = true;
 
     const xs = spots.flatMap((s) => [s.road.x, s.plot.x - 2.6, s.plot.x + 2.6]);
@@ -758,23 +850,25 @@ function start(THREE) {
       left: Math.min(...xs) - (narrow ? 1 : 5), right: Math.max(...xs) + (narrow ? 1 : 5),
       front: 1.5, back: Math.min(...spots.map((s) => s.plot.z)) - 2,
     };
-    const reach = narrow ? 12 : 46;        // land on both sides of the road
+    const stretch = narrow ? 1 : Math.max(1, window.innerWidth / 2800, window.screen.width / 2800);      // very wide screens see more land
+    const reach = narrow ? 12 : 60 * stretch;                                  // land on both sides of the road
     const midX = (box3.left + box3.right) / 2;
     const midZ = (box3.front + box3.back) / 2;
     const span = Math.hypot(box3.right - box3.left, box3.front - box3.back) / 2 + (narrow ? 8 : 22);
-    sun.position.set(midX - span * 0.55, span * 1.1, midZ + span * 0.5);
+    sun.position.set(midX, 0, midZ).addScaledVector(new THREE.Vector3(...SUN), span * 2);
     sun.target.position.set(midX, 0, midZ);
     Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: span * 4 });
-    sun.shadow.mapSize.set(4096, 4096);
-    sun.shadow.normalBias = 0.06;
-    sun.shadow.intensity = 0.55;
+    sun.shadow.mapSize.setScalar(narrow || phone ? 2048 : 4096);
+    sun.shadow.normalBias = 0.05;
+    sun.shadow.intensity = now.shadow;
     scene.add(sun, sun.target);
 
     const paint = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
     const mats = {
-      wall: paint('#fbf6e9'), post: paint('#a08d6c'), dash: paint('#f7edcf'),
+      wall: paint('#fbf6e9'), post: paint('#a08d6c'),
       navy: paint(NAVY), gold: paint(GOLD), skin: paint('#ecc6a4'), hair: paint('#26211f'),
       dark: paint('#2b3440'), glass: paint('#cfe3ec'), stone: paint('#cdd3d8'),
+      pumpkin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }),
     };
     function mesh(geometry, material, parent, x = 0, y = 0, z = 0) {
       const m = new THREE.Mesh(geometry, material);
@@ -804,108 +898,221 @@ function start(THREE) {
       });
       return d;
     }
-    // How solid the land is: 1 in the middle, dissolving into the mist far out.
-    function solid(x, z) {
-      const wobble = (cloudy(x * 0.11 + 9, z * 0.11) - 0.5) * 9;
-      const out = Math.max(box3.left - reach - x, x - box3.right - reach, z - box3.front - 28, (box3.back - 3.5 - z) * 1.1);
-      return 1 - ramp(-2, 6, out + wobble);
+    // The land is the top of a hill. This is how far a place lies beyond its uneven edge (negative = on the hill).
+    const CORNER = 11;
+    const beyond = (x, z) => {
+      const side = Math.max(box3.left - reach - x, x - box3.right - reach);
+      const back = (box3.back - 3.5 - z) * 1.1;
+      // Phone: the corners of the hill are round, because they come into view when the reader turns.
+      const over = narrow ? Math.min(Math.max(side, back) + CORNER, 0) + Math.hypot(Math.max(side + CORNER, 0), Math.max(back + CORNER, 0)) - CORNER : Math.max(side, back);
+      return (cloudy(x * 0.11 + 9, z * 0.11) - 0.5) * 9 + over;
+    };
+    // There it falls away, so its edge is a clear line in front of the valley.
+    const drop = (x, z) => 0.09 * Math.max(0, beyond(x, z) + 2.5) ** 2;
+    // A pond beside the road, frozen in winter. This is the distance to its shore (negative = in the water).
+    const pond = narrow
+      ? { x: spots[0].plot.x + 2, z: spots[0].road.z + 4.6, wide: 3.3, deep: 2.1, bays: 1.5 }
+      : { x: box3.left - 6.4, z: mix(box3.front, box3.back, 0.42), wide: 7.4, deep: 4.3, bays: 3.4 };
+    function shore(x, z) {
+      const u = (x - pond.x) / pond.wide;
+      const v = (z - pond.z) / pond.deep;
+      const r = Math.hypot(u, v) || 0.001;
+      const bays = (cloudy(x * 0.23 + 31, z * 0.23 + 8, 3) - 0.5) * pond.bays;
+      return (r - 1) * Math.hypot(x - pond.x, z - pond.z) / r + bays;
     }
     function height(x, z, free) {
-      const open = ramp(0.4, 6, free);
+      const bank = shore(x, z);
+      const open = ramp(0.4, 6, free) * ramp(0.2, 5, bank);
       const behind = ramp(1, 16, box3.back - z + 2);
       const roll = noise(x * 0.13, z * 0.13) * 1.5 + noise(x * 0.34 + 5, z * 0.34) * 0.4;
-      return open * (roll * 0.75 + behind * (1.2 + noise(x * 0.1 + 3, z * 0.1) * 4.5));
+      return open * (roll * 0.75 + behind * (1.2 + noise(x * 0.1 + 3, z * 0.1) * 4.5)) - drop(x, z) - 0.75 * (1 - ramp(-1.6, 0.9, bank));
     }
 
-    // Meadow: a drawn grass texture, with large soft changes of tone on top.
+    /* Woods, shrubs and flowers. Tall trees stay beside and behind the road. */
+    const plants = [];
+    const places = new Map();              // what stands where, to keep a distance
+    const around = (x, z, r, test) => {
+      for (let i = Math.floor((x - r) / 3); i <= Math.floor((x + r) / 3); i += 1) {
+        for (let j = Math.floor((z - r) / 3); j <= Math.floor((z + r) / 3); j += 1) {
+          if ((places.get(`${i},${j}`) || []).some(test)) return true;
+        }
+      }
+      return false;
+    };
+    const one = (list) => list[Math.floor(random() * list.length)];
+    function sow(kind, x, z, y, tall, strength, leaves, light) {
+      const warm = (random() - 0.5) * now.tint;
+      const bright = light * (0.9 + random() * 0.2);
+      const p = {
+        kind, x, y, z, height: tall, crown: (kind.box[0] / kind.box[1]) * tall,
+        phase: random() * 100,                                     // every plant has its own rhythm,
+        speed: (1.35 + random() * 1.3) / Math.sqrt(tall / 2.6),    // small ones swing faster,
+        bend: (0.05 + random() * 0.08) * strength,                 // and some bend more than others
+        leaves: (0.0045 + random() * 0.0055) * leaves,
+        tone: [bright * (1 + warm), bright * (1 + warm * 0.35), bright * (1 - warm * 0.6)],
+      };
+      plants.push(p);
+      return p;
+    }
+
+    const wanted = narrow ? 420 : 1450 * stretch;
+    for (let k = 0, done = 0; k < 30000 * stretch && done < wanted; k += 1) {
+      const x = mix(box3.left - reach, box3.right + reach, random());
+      const z = mix(box3.front + (narrow ? 1 : 16), box3.back - 11, random() ** 0.9);
+      const rim = narrow ? 0.2 : 3.2;
+      const behind = z < box3.back - 1.8;
+      const inside = x > box3.left + rim && x < box3.right - rim && !behind;
+      const beside = ramp(0, 9, Math.max(box3.left - x, x - box3.right));
+      const wood = cloudy(x * 0.13 + 60, z * 0.13 + 3, 3) + beside * 0.05 + (behind ? 0.09 : 0);    // trees stand in groups
+      if (inside || random() > ramp(0.42, 0.56, wood) || beyond(x, z) > 3.5) continue;
+      const kind = one(cloudy(x * 0.09, z * 0.09 + 30, 2) + (random() - 0.5) * 0.36 > 0.5 ? PLANTS.pine : PLANTS.leaf);
+      const tall = kind.tall * (0.62 + random() * 0.62 + (random() < 0.12 ? 0.2 : 0)) * (behind ? 0.85 : 1) * (narrow ? 0.85 : 1);
+      const crown = (kind.box[0] / kind.box[1]) * tall;
+      if (clearance(x, z) < 0.55 + crown || clearance(x, z - tall * 0.7) < crown * 0.5 || clearance(x, z - tall * 1.25) < crown * 0.3) continue;
+      if (shore(x, z) < 0.5 + crown * 0.4 || shore(x, z - tall * 0.9) < 0) continue;      // the pond stays in view
+      if (around(x, z, 3, (t) => Math.hypot(t.x - x, t.z - z) < 0.62 * (crown + t.crown))) continue;
+      const p = sow(kind, x, z, height(x, z, clearance(x, z)) - 0.06, tall, PLANTS.pine.includes(kind) ? 0.72 : 1, PLANTS.pine.includes(kind) ? 0.55 : 1, 1);
+      const key = `${Math.floor(x / 3)},${Math.floor(z / 3)}`;
+      places.set(key, [...(places.get(key) || []), p]);
+      done += 1;
+    }
+    // Inside a wood the lower parts of the trees are dark.
+    plants.forEach((p) => {
+      let crowd = 0;
+      around(p.x, p.z, 3.2, (t) => {
+        if (t !== p && Math.hypot(t.x - p.x - SUN[0] * 1.4, t.z - p.z - SUN[2] * 1.4) < 2.4) crowd += 1;
+        return false;
+      });
+      p.shade = mix(0.95, now.wood, Math.min(1, crowd / 4));
+    });
+    const trees = plants.slice();
+
+    for (let k = 0, done = 0; k < 1500 && done < (narrow ? 40 : 110); k += 1) {
+      const x = mix(box3.left - 14, box3.right + 14, random());
+      const z = mix(box3.front + 9, box3.back - 5, random());
+      const free = clearance(x, z);
+      if (free < 0.45 || shore(x, z) < 0.3 || beyond(x, z) > 1 || cloudy(x * 0.2 + 80, z * 0.2, 3) < 0.51) continue;
+      sow(one(PLANTS.shrub), x, z, height(x, z, free) - 0.06, 0.45 + random() * 0.55, 0.55, 0.8, 1);
+      done += 1;
+    }
+    // Wild flowers and other small things of the season stand in groups along the road.
+    for (let k = 0, done = 0; k < 9000 && done < now.clumps * (narrow ? 0.5 : 1); k += 1) {
+      const x = mix(box3.left - 8, box3.right + 8, random());
+      const z = mix(box3.front + 7, box3.back - 3, random());
+      const free = clearance(x, z);
+      const patch = cloudy(x * 0.33 + 20, z * 0.33 + 50, 3);
+      if (free < 0.12 || shore(x, z) < 0.15 || beyond(x, z) > 0 || random() > ramp(0.5, 0.62, patch)) continue;
+      if (spots.some(({ plot }) => Math.abs(plot.x - x) < 2.6 && z > plot.z && z < plot.z + 3.4)) continue;      // the plates stay in view
+      const kind = PLANTS.clump[Math.floor((cloudy(x * 0.16 + 7, z * 0.16, 2) * 1.6 + random() * 0.55 - 0.55) * 4 + 4) % 4];
+      sow(kind, x, z, height(x, z, free) - 0.05, 0.3 + random() * 0.18, 0.8, 0.8, 1);
+      done += 1;
+    }
+
+    // Meadow: the picture of the season, with large soft changes of tone and the shade under the trees on top.
     const wide = box3.right - box3.left + 2 * reach + 16;
     const deep = box3.front - box3.back + 68;
-    const land = new THREE.PlaneGeometry(wide, deep, narrow ? 120 : 260, 190);
+    const land = new THREE.PlaneGeometry(wide, deep, narrow ? 150 : Math.round(320 * stretch), 220);
     land.rotateX(-Math.PI / 2);
     land.translate(midX, 0, (box3.front + 38 + box3.back - 30) / 2);
     const pos = land.attributes.position;
-    const uv = land.attributes.uv;
-    const colors = new Float32Array(pos.count * 4);
-    const tone = new THREE.Color();
-    const shade = (x, z, free, y) => {
-      const patch = cloudy(x * 0.09 + 4, z * 0.09, 4);
-      const dry = ramp(0.52, 0.78, cloudy(x * 0.05 + 40, z * 0.05 + 7, 3));
-      const worn = 1 - ramp(0, 0.7, free);
-      const light = 0.72 + patch * 0.5 + y * 0.03;
-      return tone.setRGB(light * (1 + dry * 0.18 + worn * 0.2), light * (1 + dry * 0.03 + worn * 0.04), light * (0.92 - dry * 0.1 + worn * 0.05));
-    };
+    const colors = new Float32Array(pos.count * 3);
+    const white = season === 'winter' ? 0.35 : 1;          // snow has only faint patches
     for (let i = 0; i < pos.count; i += 1) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
       const free = clearance(x, z);
       const y = height(x, z, free);
       pos.setY(i, y - 0.05);
-      uv.setXY(i, x / 9, z / 9);
-      shade(x, z, free, y);
-      colors.set([tone.r, tone.g, tone.b, solid(x, z)], i * 4);
+      const patch = (cloudy(x * 0.09 + 4, z * 0.09, 4) - 0.5) * white;
+      const dry = ramp(0.5, 0.76, cloudy(x * 0.05 + 40, z * 0.05 + 7, 3)) * white;
+      const wet = 1 - ramp(-0.4, 0.5, shore(x, z)) * 0.45 - 0.55;      // the shore is damp and dark
+      const light = (0.97 + patch * 0.42 + Math.max(0, y) * 0.012 * white) * (1 - wet * white);
+      colors.set([light * (1 + dry * 0.12), light * (1 + dry * 0.02), light * (1 - dry * 0.1)], i * 3);
     }
-    land.setAttribute('color', new THREE.BufferAttribute(colors, 4));
+    // Every tree darkens the ground around its trunk.
+    const cols = land.parameters.widthSegments + 1;
+    const stepX = wide / (cols - 1);
+    const stepZ = deep / land.parameters.heightSegments;
+    const x0 = pos.getX(0);
+    const z0 = pos.getZ(0);
+    trees.forEach((t) => {
+      const r = t.crown * 1.25;
+      for (let i = Math.max(0, Math.ceil((t.x - r - x0) / stepX)); i <= Math.min(cols - 1, (t.x + r - x0) / stepX); i += 1) {
+        for (let j = Math.max(0, Math.ceil((t.z - r - z0) / stepZ)); j <= Math.min(land.parameters.heightSegments, (t.z + r - z0) / stepZ); j += 1) {
+          const q = (j * cols + i) * 3;
+          const dark = 1 - 0.3 * (1 - ramp(0.15, 1, Math.hypot(x0 + i * stepX - t.x, z0 + j * stepZ - t.z) / r));
+          colors[q] *= dark;
+          colors[q + 1] *= dark;
+          colors[q + 2] *= mix(dark, 1, 0.15);
+        }
+      }
+    });
+    land.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     land.computeVertexNormals();
-    const ground = mesh(land, new THREE.MeshStandardMaterial({ map: art.grass, vertexColors: true, transparent: true, roughness: 1 }), scene);
+    const ground = mesh(land, nature.land, scene);
     ground.castShadow = false;
-    ground.renderOrder = -3;
+    const surface = new THREE.PlaneGeometry(pond.wide * 2 + 8, pond.deep * 2 + 6, 60, 40).rotateX(-Math.PI / 2).translate(pond.x, -0.2, pond.z);
+    const at = surface.attributes.position;
+    const edges = Array.from({ length: at.count }, (_, i) => {
+      const [x, z] = [at.getX(i), at.getZ(i)];
+      let far = 0;                       // how far the water reaches behind this place
+      while (far < 6 && shore(x, z - far) < 0) far += 0.25;
+      return [-shore(x, z), far];
+    });
+    surface.setAttribute('shore', new THREE.Float32BufferAttribute(edges.flat(), 2));
+    const water = mesh(surface, nature.water, scene);
+    water.castShadow = false;
+    water.renderOrder = -3;
 
-    // A flat strip along a list of points; its ends can fade out.
-    function strip(points, width, y, color, order, ragged = 0, fade = () => 1) {
+    // A strip along a list of points. across: [place from -1 (left edge) to 1 (right edge), height] of its cross-section.
+    // The height can change along the way. long: its length, if it gets the dashed line in the middle.
+    const FLAT = [[-1, 0], [0, 0], [1, 0]];
+    function strip(points, width, y, material, order, { across = FLAT, rise = () => 1, long = 0 } = {}) {
       const n = points.length;
-      const p = new Float32Array(n * 6);
-      const c = new Float32Array(n * 8);
-      const t = new Float32Array(n * 4);
+      const w = across.length;
+      const p = [];
+      const rim = [];
+      const mark = [];
       const index = [];
-      const tint = new THREE.Color(color);
       points.forEach((q, i) => {
         const a = points[Math.max(0, i - 1)];
         const b = points[Math.min(n - 1, i + 1)];
         const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
         const nx = -(b.z - a.z) / len;
         const nz = (b.x - a.x) / len;
-        [-1, 1].forEach((side, k) => {
-          const o = side * (width / 2 + ragged * (noise(q.x * 1.7 + side * 9, q.z * 1.7) - 0.4));
-          p.set([q.x + nx * o, y, q.z + nz * o], i * 6 + k * 3);
-          t.set([(q.x + nx * o) / 3, (q.z + nz * o) / 3], i * 4 + k * 2);
-          c.set([tint.r, tint.g, tint.b, fade(q)], i * 8 + k * 4);
+        across.forEach(([side, up], k) => {
+          const x = q.x + (nx * side * width) / 2;
+          const z = q.z + (nz * side * width) / 2;
+          p.push(x, y + up * rise(x, z) - drop(x, z), z);
+          rim.push(((1 - Math.abs(side)) * width) / 2);
+          mark.push(long ? (side * width) / 2 : 9, (i / (n - 1)) * long);
+          if (i < n - 1 && k < w - 1) index.push(i * w + k, i * w + k + 1, (i + 1) * w + k, i * w + k + 1, (i + 1) * w + k + 1, (i + 1) * w + k);
         });
-        if (i < n - 1) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
       });
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-      g.setAttribute('color', new THREE.BufferAttribute(c, 4));
-      g.setAttribute('uv', new THREE.BufferAttribute(t, 2));
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      g.setAttribute('rim', new THREE.Float32BufferAttribute(rim, 1));
+      g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2));
       g.setIndex(index);
       g.computeVertexNormals();
-      const m = new THREE.MeshStandardMaterial({ map: art.gravel, vertexColors: true, transparent: true, roughness: 0.95, side: THREE.DoubleSide });
-      const s = mesh(g, m, scene);
+      const s = mesh(g, material, scene);
       s.castShadow = false;
       s.renderOrder = order;
     }
-    const edgeFade = (q) => ramp(0.15, 0.8, solid(q.x, q.z));
-    const ASPHALT = '#8b8d8c';
-    const DIRT = '#b7a67e';
-    strip(path, ROAD + 0.3, 0.0, DIRT, -2, 0.55, edgeFade);
-    strip(path, ROAD, 0.02, ASPHALT, -1, 0, edgeFade);
-
-    const dashAt = [];
-    for (let s = 0.6; s < length; s += 1.05) {
-      const p = plan.at(s);
-      if (edgeFade(p) > 0.9) dashAt.push(s);
-    }
-    const dashes = new THREE.InstancedMesh(box(0.09, 0.02, 0.48), mats.dash, dashAt.length);
-    const helper = new THREE.Object3D();
-    dashAt.forEach((s, i) => {
-      const p = plan.at(s);
-      const t = plan.along(s);
-      helper.position.set(p.x, 0.035, p.z);
-      helper.rotation.set(0, Math.atan2(t.x, t.z), 0);
-      helper.scale.setScalar(1);
-      helper.updateMatrix();
-      dashes.setMatrixAt(i, helper.matrix);
-    });
-    scene.add(dashes);
+    // In winter the plough has left low banks of snow along the road, open at every branch.
+    const SNOWBANK = [[-1, 0], [-0.88, 0.07], [-0.78, 0.17], [-0.68, 0.19], [-0.58, 0.05], [-0.5, 0], [0.5, 0], [0.58, 0.05], [0.68, 0.19], [0.78, 0.17], [0.88, 0.07], [1, 0]];
+    const bank = (x, z) => {
+      let gap = Infinity;
+      spots.forEach(({ road, plot }) => {
+        const along = narrow ? Math.abs(z - road.z) : Math.abs(x - road.x);
+        const side = narrow ? (x - road.x) * Math.sign(plot.x - road.x) : road.z - z;
+        if (side > 0 && side < 3) gap = Math.min(gap, along);
+      });
+      return ramp(0.55, 1.1, gap) * (0.45 + noise(x * 1.3, z * 1.3) * 0.7 + noise(x * 4.1, z * 4.1) * 0.25);
+    };
+    const snowy = season === 'winter';
+    strip(path, ROAD + (snowy ? 1.9 : 1.1), 0, nature.verge, -2, snowy ? { across: SNOWBANK, rise: bank } : {});
+    strip(path, ROAD + 0.08, 0.02, nature.asphalt, -1, { long: length });
 
     /* One branch, house and sign per paper */
     // The picture on a sign covers its whole front.
@@ -915,14 +1122,15 @@ function start(THREE) {
       for (let i = 0; i < spread.count; i += 1) spread.setXY(i, position.getX(i) / w + 0.5, position.getY(i) / h + 0.5);
       return shape;
     }
-    // Its front, which can be washed out (wash: 1 = full colour, lower = paler).
-    function front(picture, wash) {
+    // Its front, which can be washed out (wash: 1 = full colour, lower = paler) and lie in the haze (far: 0 = not at all).
+    function front(picture, wash, far) {
       const face = new THREE.MeshBasicMaterial({ map: picture, toneMapped: false });
       face.onBeforeCompile = (shader) => {
-        shader.uniforms.wash = wash;
-        shader.uniforms.pale = { value: PALE };
-        shader.fragmentShader = `uniform float wash;\nuniform vec3 pale;\n${shader.fragmentShader}`
-          .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(pale, diffuseColor.rgb, wash);');
+        Object.assign(shader.uniforms, { wash, far, pale: { value: PALE }, haze: { value: HAZE } });
+        shader.fragmentShader = `uniform float wash;\nuniform float far;\nuniform vec3 pale;\nuniform vec3 haze;\n${shader.fragmentShader}`
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            diffuseColor.rgb = pow(mix(pow(diffuseColor.rgb, vec3(0.4545)), haze, far), vec3(2.2));
+            diffuseColor.rgb = mix(pale, diffuseColor.rgb, wash);`);
       };
       return face;
     }
@@ -931,9 +1139,7 @@ function start(THREE) {
     const roof = rounded([[-1.02, 0], [1.02, 0], [0, 0.84]], 1.4, 0.3, 0.1);
     const entrance = block(0.34, 0.6, 0.06, 0.16);
     const pane = block(0.28, 0.28, 0.06, 0.12);
-    const targets = [];
     const signs = [];
-    const hedges = [];
     papers.forEach((paper, i) => {
       const { road, plot } = spots[i];
       const area = areas[paper.area];
@@ -943,11 +1149,12 @@ function start(THREE) {
         ? new THREE.Vector3(plot.x + Math.sign(plot.x) * 0.5, 0, road.z)
         : new THREE.Vector3(plot.x, 0, plot.z + 0.5);
       const lane = Array.from({ length: 15 }, (_, j) => road.clone().lerp(door, j / 14));
-      strip(lane, 1, 0.005, DIRT, -2, 0.35);
-      strip(lane, 0.8, 0.018, ASPHALT, -1);
+      strip(lane, 1.5, 0.005, nature.verge, -1.9);         // after the road side, which shows through its soft edge
+      strip(lane, 0.84, 0.018, nature.asphalt, -1.5);      // before the road, so the road's soft edge lies on top
 
       const g = new THREE.Group();
       g.position.copy(plot);
+      g.userData.paper = i;
       scene.add(g);
       const house = new THREE.Group();
       house.scale.setScalar(narrow ? 0.72 : 1);
@@ -958,9 +1165,19 @@ function start(THREE) {
       mesh(pane, mats.glass, house, -0.46, 0.46, 0.52);
       mesh(pane, mats.glass, house, 0.46, 0.46, 0.52);
       const k = house.scale.x;
-      [[-1.15, 0.3, 0.3], [1.2, 0.2, 0.27], [1.6, 0.45, 0.2], [-1.58, 0.05, 0.22]].forEach(([x, z, size]) => {
-        hedges.push({ x: plot.x + x * k, z: plot.z + z * k, y: -0.05, size: size * k * 1.5 });
+      [[-1.2, 0.35, 0.5], [1.22, 0.3, 0.46], [1.66, 0.45, 0.36], [-1.62, 0.2, 0.4]].forEach(([x, z, tall]) => {
+        sow(one(PLANTS.shrub), plot.x + x * k, plot.z + z * k, -0.05, tall * k * (0.85 + random() * 0.3), 0.5, 0.8, 1);
       });
+      [[-0.98, 0.84], [1.02, 0.8], [-1.4, 0.68], [1.46, 0.74]].forEach(([x, z], j) => {      // a few flowers in front
+        sow(PLANTS.clump[(i * 2 + (j > 1 ? 1 : 0)) % 4], plot.x + x * k, plot.z + z * k, -0.05, (0.36 + random() * 0.14) * k, 0.8, 0.8, 1);
+      });
+      if (season === 'autumn') {
+        [[0.44, 0.8, 0.19], [0.76, 0.92, 0.13], [-0.47, 0.82, 0.15]].forEach(([x, z, size]) => {
+          const m = mesh(pumpkin, mats.pumpkin, house, x, size * 0.7, z);
+          m.rotation.y = random() * 6.28;
+          m.scale.setScalar(size * (0.9 + random() * 0.25));
+        });
+      }
 
       // The board hangs on two posts and turns to the reader (see placeSigns).
       const low = narrow ? 1.05 : 1.45;
@@ -969,8 +1186,9 @@ function start(THREE) {
       sign.position.set(0, low, back);
       g.add(sign);
       const wash = { value: 1 };
-      mesh(board, [front(signTextures[i], wash), color], sign, 0, SIGN_H / 2, 0);
-      sign.userData = { lit: 1, wash, paints: area ? [color] : [], full: color.color.clone() };
+      const far = { value: 0 };
+      mesh(board, [front(signTextures[i], wash, far), color], sign, 0, SIGN_H / 2, 0);
+      sign.userData = { lit: 1, wash, far, paints: area ? [color] : [], full: color.color.clone() };
       const posts = new THREE.Group();
       g.add(posts);
       [-1.5, 1.5].forEach((x) => mesh(new THREE.CylinderGeometry(0.07, 0.07, low + 0.06, 12), mats.post, posts, x, (low + 0.06) / 2, back - 0.05));
@@ -983,89 +1201,56 @@ function start(THREE) {
         const plate = new THREE.Group();
         plate.position.set(0, 0.06, narrow ? 1.12 : 1.62);
         g.add(plate);
-        const show = mesh(pictured(w, h, PLATE_ROUND), [front(name, wash), color], plate, 0, h / 2, 0);
-        show.userData.paper = i;
-        targets.push(show);
+        mesh(pictured(w, h, PLATE_ROUND), [front(name, wash, far), color], plate, 0, h / 2, 0);
         sign.userData.plate = plate;
+        if (snowy) mesh(snowOn(w, h, PLATE_ROUND, 0.06, i), snow, plate, 0, 0, 0);
+      }
+      if (snowy) {
+        mesh(snowRoof, snow, house, 0, 0.78, 0);
+        mesh(icicles(1.9, 13, 0.36, i), ice, house, 0, 0.8, 0.7);
+        mesh(snowOn(SIGN_W, SIGN_H, SIGN_ROUND, 0.13, i + 50), snow, sign, 0, 0, 0);
+        mesh(icicles(3.6, 17, 0.6, i + 20), ice, sign, 0, 0.02, 0);
       }
 
       const hit = new THREE.Mesh(box(SIGN_W, SIGN_H + low + 0.4, 1.8), new THREE.MeshBasicMaterial({ visible: false }));
       hit.position.set(0, (SIGN_H + low) / 2, back + 0.5);
-      hit.userData.paper = i;
-      g.add(hit);
-      targets.push(hit);
+      posts.add(hit);                                         // folds away together with the sign (see placeSigns)
     });
+    const wood = nature.plant(plants);
+    scene.add(wood);
 
-    /* Woods, shrubs, grass and flowers. Tall trees stay beside and behind the road. */
-    function plant(geometry, material, list, color) {
-      const m = new THREE.InstancedMesh(geometry, material, list.length);
-      list.forEach((t, i) => {
+    // Blades of grass, only up close.
+    const upClose = [];
+    const room = Math.round((narrow ? 9000 : 26000) * now.tufts);
+    if (room) {
+      const blades = [];
+      for (let k = 0; k < room; k += 1) {
+        const x = mix(box3.left - 11, box3.right + 11, random());
+        const z = mix(box3.front + 6, box3.back - 4, random());
+        const free = clearance(x, z);
+        if (free < 0.1 || shore(x, z) < 0.1 || beyond(x, z) > 0) continue;
+        blades.push({ x, z, y: height(x, z, free) - 0.06, size: (0.65 + random() * 0.8) * mix(0.6, 1, ramp(0.05, 0.6, free)) });
+      }
+      const tufts = new THREE.InstancedMesh(tuft, nature.blade, blades.length);
+      const tone = new THREE.Color();
+      const helper = new THREE.Object3D();
+      blades.forEach((t, i) => {
         helper.position.set(t.x, t.y, t.z);
-        helper.rotation.set(0, t.turn ?? random() * 6.28, 0);
-        helper.scale.set(t.size, t.size * (t.tall ?? 1), t.size);
+        helper.rotation.set(0, random() * 6.28, 0);
+        helper.scale.setScalar(t.size);
         helper.updateMatrix();
-        m.setMatrixAt(i, helper.matrix);
-        m.setColorAt(i, color(t));
+        tufts.setMatrixAt(i, helper.matrix);
+        const light = 0.85 + random() * 0.5;
+        const warm = (random() - 0.4) * 0.2;
+        tufts.setColorAt(i, tone.setRGB(...nature.grass.map((v, j) => v * light * (1 + warm * [1, 0.45, -0.5][j]))));
       });
-      m.castShadow = true;
-      m.receiveShadow = !material.alphaMap;    // leaves shade themselves through their colour
-      scene.add(m);
-      return m;
+      tufts.receiveShadow = true;
+      scene.add(tufts);
+      upClose.push(tufts);
     }
-    const green = (h, sat, light) => tone.setHSL(h + (random() - 0.5) * 0.035, sat * (0.85 + random() * 0.3), light * (0.85 + random() * 0.3)).clone();
-
-    const trees = [];
-    for (let k = 0; k < 16000 && trees.length < (narrow ? 260 : 520); k += 1) {
-      const x = mix(box3.left - reach, box3.right + reach, random());
-      const z = mix(box3.front + 1, box3.back - (narrow ? 9 : 6), random());
-      const rim = narrow ? 0.2 : 3.2;
-      const inside = x > box3.left + rim && x < box3.right - rim && z > box3.back - 1.8;
-      const wood = cloudy(x * 0.13 + 60, z * 0.13 + 3, 3);         // trees stand in groups
-      if (inside || random() > ramp(0.36, 0.56, wood) || solid(x, z) < 0.3) continue;
-      const free = clearance(x, z);
-      const size = (0.75 + random() * 0.65) * (z < box3.back - 1.8 ? 0.72 : 1);
-      if (free < 0.9 + size * 0.9 || trees.some((t) => Math.hypot(t.x - x, t.z - z) < 0.95 * Math.max(size, t.size))) continue;
-      trees.push({ x, z, y: height(x, z, free) - 0.1, size, tall: 0.9 + random() * 0.3, turn: random() * 6.28, kind: cloudy(x * 0.09, z * 0.09 + 30, 2) + (random() - 0.5) * 0.3 > 0.5 ? 'pine' : 'leaf' });
-    }
-    const pines = trees.filter((t) => t.kind === 'pine');
-    const leafy = trees.filter((t) => t.kind === 'leaf');
-    plant(art.pine, art.needles, pines, () => green(0.3, 0.3, 0.27));
-    plant(art.pineTrunk, paint('#ffffff'), pines, () => tone.set('#6d5c49'));
-    [0, 1, 2].forEach((v) => {
-      const some = leafy.filter((_, i) => i % 3 === v);
-      plant(art.crowns[v], art.leaves, some, () => green(0.26, 0.36, 0.33));
-      plant(art.trunk, paint('#ffffff'), some, () => tone.set('#75644f'));
-    });
-
-    const shrubs = hedges.slice();
-    for (let k = 0; k < 900 && shrubs.length < hedges.length + 70; k += 1) {
-      const x = mix(box3.left - 6, box3.right + 6, random());
-      const z = mix(box3.front + 6, box3.back - 4, random());
-      const free = clearance(x, z);
-      if (free < 0.35 || solid(x, z) < 0.6 || cloudy(x * 0.2 + 80, z * 0.2, 3) < 0.53) continue;
-      shrubs.push({ x, z, y: height(x, z, free) - 0.08, size: 0.22 + random() * 0.26 });
-    }
-    plant(art.shrub, art.leaves, shrubs, () => green(0.265, 0.34, 0.32));
-
-    const blades = [];
-    const flowers = [];
-    const room = narrow ? 9000 : 21000;
-    for (let k = 0; k < room; k += 1) {
-      const x = mix(box3.left - 11, box3.right + 11, random());
-      const z = mix(box3.front + 6, box3.back - 4, random());
-      const free = clearance(x, z);
-      if (free < 0.03 || solid(x, z) < 0.6) continue;
-      const y = height(x, z, free) - 0.06;
-      if (random() < 0.05 && cloudy(x * 0.3, z * 0.3 + 50, 2) > 0.5) flowers.push({ x, z, y: y + 0.16, size: 0.7 + random() * 0.6 });
-      else blades.push({ x, z, y, size: 0.7 + random() * 0.8 });
-    }
-    const upClose = [plant(art.tuft, art.blade, blades, () => green(0.25, 0.38, 0.36))];
-    const PETALS = ['#ffffff', '#fdf3c4', '#f3d774', '#e4dcf2'];
-    upClose.push(plant(new THREE.IcosahedronGeometry(0.045, 0), paint('#ffffff'), flowers, () => tone.set(PETALS[Math.floor(random() * 4)])));
-    upClose.forEach((m) => { m.castShadow = false; });
 
     /* The figure */
-    const { me, legs, arms } = pigHero();
+    const { me, legs, arms, flow, top } = pigHero();
     scene.add(me);
     const { car, wheels } = pigCar();
     car.visible = false;
@@ -1083,7 +1268,7 @@ function start(THREE) {
     pin.center.set(0.5, 0);
     scene.add(pin);
 
-    return { narrow, plan, spots, stand, startAt, scene, signs, targets, me, legs, arms, car, wheels, smoke, pin, box3, upClose, mapEye: new THREE.Vector3(), mapLook: new THREE.Vector3() };
+    return { narrow, plan, spots, stand, startAt, scene, sun, signs, me, legs, arms, flow, top, car, wheels, smoke, pin, box3, wood, upClose, mapEye: new THREE.Vector3(), mapLook: new THREE.Vector3() };
   }
 
   /* ---------- Cameras ---------- */
@@ -1092,42 +1277,54 @@ function start(THREE) {
   const spin = new THREE.Vector3();
   const spot = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
-  const nearView = () => Math.max(50, 2 * THREE.MathUtils.radToDeg(Math.atan(0.36 / camera.aspect)));
+  // Up close: at least so wide that the figure and the house fit into a slim picture.
+  const nearView = () => Math.max(50, 2 * THREE.MathUtils.radToDeg(Math.atan((world.narrow ? 0.38 : 0.55) / camera.aspect)));
 
   // Sideways step of the camera, so road and house are both in the picture.
-  const lean = (i) => (i < 0 ? 0 : (world.spots[i].plot.x - world.spots[i].road.x) * 0.73);
+  const lean = (i) => (i < 0 ? 0 : (world.spots[i].plot.x - world.spots[i].road.x) * (world.narrow ? 0.6 : 0.73));
+  const sideways = () => (walk ? mix(walk.leanFrom, walk.leanTo, smooth(walk.t)) : lean(current));
+  // On a drive it steps back to show the car and the road: 0 = not at all, 1 = as far as it goes.
+  function stepBack() {
+    if (!walk) return 0;
+    const ride = walk.drive ? smooth(clamp01(walk.t * 2.6)) * smooth(clamp01((1 - walk.t) * 2.6)) : 0;
+    return 1 - (1 - ride) * (1 - walk.back * (1 - smooth(clamp01(walk.t * 2.2))));
+  }
 
   function placeCamera() {
     const { plan, stand, mapEye, mapLook } = world;
     const p = plan.at(here + stand);
-    const side = walk ? mix(walk.leanFrom, walk.leanTo, smooth(clamp01(walk.t))) : lean(current);
+    const side = sideways();
     if (world.narrow) eye.set(p.x + side, 7, p.z + 10.5);
     else eye.set(p.x + side, 4.5, p.z + 5.7);
     look.set(p.x + side, world.narrow ? 1.4 : 1.1, p.z - 2.6);
-    if (walk && walk.drive) {
-      const high = Math.sin(walk.t * Math.PI) ** 0.8;      // steps back to show the car and the road
-      eye.y += 3.4 * high;
-      eye.z += 3.6 * high;
-    }
+    const back = stepBack();
+    eye.y += 3.4 * back;
+    eye.z += 3.6 * back;
     const m = smooth(map);
     world.upClose.forEach((o) => { o.visible = map < 0.7; });   // too small to see from far away
+    world.wood.userData.sort(yaw);
     eye.lerp(mapEye, m);
     look.lerp(mapLook, m);
+    camera.fov = mix(nearView(), MAP_VIEW, smooth(Math.sqrt(m)));      // starts and ends gently
     if (yaw) {
       spin.subVectors(eye, look).applyAxisAngle(UP, yaw);
       eye.addVectors(look, spin);
     }
     camera.position.copy(eye);
     camera.lookAt(look);
-    camera.fov = mix(nearView(), MAP_VIEW, Math.sqrt(m));
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    world.scene.fog.near = mix(world.narrow ? 13 : 9, 600, m);
-    world.scene.fog.far = mix(world.narrow ? 60 : 50, 1200, m);
-    sky.style.transform = `translateX(${(-eye.x * 0.25 * (1 - m) - yaw * 60).toFixed(1)}px) scale(1.12)`;
+    const { fog } = world.scene;             // clear air: only the far end of the land turns a little blue
+    fog.near = mix(26, 600, m);
+    fog.far = mix(230, 1200, m);
+    nature.shared.hazeRange.value.set(fog.near, fog.far);
+    nature.shared.breeze.value = mix(0.75, 1.35, m);       // trees look larger up close, so they bend less there
+    // The mountains stand behind the far end of the land, wherever that is in the picture.
+    const end = ((1 - spot.set(look.x, 0, world.box3.back - 4).project(camera).y) / 2) * canvas[1];
+    nature.placePeaks(end, m, eye.x * 4 * (1 - m) + yaw * 200);
   }
 
-  // Signs turn towards the reader and look equally large from far away.
+  // Signs turn towards the reader and look equally large from far away. Their colours depend on labels and distance.
   function placeSigns() {
     const m = smooth(map);
     const base = camera.position.distanceTo(spot.set(0, 2, -3));
@@ -1138,7 +1335,11 @@ function start(THREE) {
       const away = Math.hypot(dx, dz);
       sign.rotation.set(-Math.atan2(camera.position.y - spot.y - 1, away) * 0.95, Math.max(-0.5, Math.min(0.5, Math.atan2(dx, dz))) * mix(0.6, 0.15, m), 0, 'YXZ');
       sign.scale.setScalar(mix(1, camera.position.distanceTo(spot) / base, m));
-      const { plate, posts } = sign.userData;
+      const { plate, posts, lit: chosen, wash, far, paints, full } = sign.userData;
+      // Signs that do not fit the chosen labels are pale. Up close the rows behind lie in a light haze.
+      wash.value = mix(0.2, 1, chosen);
+      far.value = 0.42 * clamp01((camera.position.distanceTo(spot) - 13) / 26) * (1 - m);
+      paints.forEach(({ color }) => color.copyLinearToSRGB(full).lerp(HAZE, far.value).convertSRGBToLinear().lerp(PALE, 1 - wash.value));
       if (world.narrow) {
         // Phone: a sign the figure has passed folds away, or it would hide the next house.
         const passed = (here + world.stand - world.spots[i].at) / grow(world.spots[i].road.z);
@@ -1208,14 +1409,13 @@ function start(THREE) {
     return t * (1 + 0.35 * Math.sin(t * Math.PI));
   }
 
-  function placeFigure(stepping) {
-    const { plan, me, legs, arms, car, wheels, smoke, pin } = world;
+  function placeFigure() {
+    const { plan, me, legs, arms, flow, top, car, wheels, smoke, pin } = world;
     const ride = inCar();
-    stepping = stepping && !walk.drive;
     const p = plan.at(here);
-    me.position.set(p.x, 0.03 + (stepping ? Math.abs(Math.sin(here * 2.6)) * 0.06 : 0), p.z);
+    me.position.set(p.x, 0.03 + Math.abs(Math.sin(here * 2.6)) * 0.06 * stride, p.z);
     me.rotation.y = facing;
-    const swing = stepping ? Math.sin(here * 2.6) * 0.75 : 0;
+    const swing = Math.sin(here * 2.6) * 0.75 * stride;
     legs[0].rotation.x = swing;
     legs[1].rotation.x = -swing;
     arms[0].rotation.x = -swing * 0.8;
@@ -1251,25 +1451,82 @@ function start(THREE) {
     smoke.forEach((puff) => { puff.visible = ride > 0.9; });
     const size = mix(world.narrow ? 1.05 : 0.88, 1.9 * grow(p.z), smooth(map));
     pin.scale.set(size, size * (304 / 256), 1);
-    pin.position.set(p.x, 2.32 + 0.16 * Math.min(1, ride), p.z);
+    pin.position.set(p.x, top + 0.16 * Math.min(1, ride), p.z);
+    flow(nature.shared.time.value, facing, ride > 0 ? 1 : stride);
   }
 
-  /* ---------- Animation: only runs while something moves ---------- */
+  /* ---------- Animation ---------- */
+  // The wind blows as long as the road is on the screen, unless the reader prefers a still page.
+  let seen = true;
+  let busy = false;              // something else than the wind moves
+  let tooSlow = false;
+  const windy = () => seen && !tooSlow && !calm.matches;
+  new IntersectionObserver((entries) => {
+    seen = entries[entries.length - 1].isIntersecting;
+    tooSlow = false;
+    if (seen) wake();
+  }).observe(picture);
+  calm.addEventListener('change', wake);
+
+  /* A computer that cannot draw 30 pictures per second gets a slightly coarser picture, if that
+     helps, and the fine one again once it keeps up. Where the wind would still be jerky it stops:
+     a clear still picture is better than a blurred one. */
+  let sharp = 1;
+  let gaps = [];
+  let before = 0;                // usual time between two pictures before the last change
+  let settled = false;
+  let pause = 8;                 // seconds without wind before the next try
+  function keepPace(gap) {
+    if (gaps.push(gap) < (gap > 150 ? 12 : 45)) return;
+    const usual = gaps.sort((a, b) => a - b)[gaps.length >> 1];
+    gaps = [];
+    if (usual < 37) {
+      before = 0;
+      if (usual > 18 || sharp === 1) return;
+      sharp = Math.min(1, sharp * 1.25);
+      settled = false;
+    } else if (usual > 200 || (settled && usual > 120)) {
+      tooSlow = true;
+      sharp = 1;
+      if (pause < 100) setTimeout(() => { tooSlow = false; wake(); }, pause * 1000);      // perhaps it was only busy
+      pause *= 3;
+    } else if (settled) {
+      return;
+    } else {
+      const helped = !before || usual < before * 0.9;
+      settled = !helped || (sharp < 1 && renderer.getPixelRatio() < 1.25);      // never much coarser than the screen
+      if (settled && helped) return;
+      sharp *= helped ? 0.8 : 1.25;
+      before = usual;
+    }
+    setSharpness();
+  }
+
   function turnToward(goal, amount) {
     const diff = Math.atan2(Math.sin(goal - facing), Math.cos(goal - facing));
     facing += diff * Math.min(1, amount);
     return Math.abs(diff) > 0.01;
   }
 
+  let asked = 0;
+  let evenPicture = false;
   function frame(now) {
     queued = false;
+    const gap = now - asked;
+    asked = now;
+    if (!busy && windy() && now - last < 28) {     // 30 pictures per second are enough for the wind
+      wake();
+      return;
+    }
+    if (windy()) keepPace(gap);
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now;
-    let busy = false;
+    busy = false;
+    if (windy()) nature.shared.time.value += dt;
 
     if (walk) {
       walk.t = clamp01((now - walk.t0) / walk.time);
-      here = mix(walk.from, walk.to, smooth(walk.t));
+      here = mix(walk.from, walk.to, smooth(walk.t)) + walk.push * walk.t * (1 - walk.t) ** 2;
       const t = world.plan.along(here);
       const way = Math.sign(walk.to - walk.from) || 1;
       turnToward(Math.atan2(t.x * way, t.z * way), dt * 10);
@@ -1286,10 +1543,20 @@ function start(THREE) {
     pose += (raise - pose) * Math.min(1, dt * 9);
     if (Math.abs(raise - pose) > 0.01) busy = true;
     else pose = raise;
+    // The steps get smaller towards the end, so it stops on both feet.
+    const steps = walk && !walk.drive ? smooth(clamp01((1 - walk.t) * 4)) : 0;
+    stride = walk || stride > 0.01 ? stride + (steps - stride) * Math.min(1, dt * 14) : 0;
 
     if (map !== mapGoal) {
-      const step = calm.matches ? 1 : dt / 1.2;
+      const step = calm.matches ? 1 : dt / 1.4;
       map = mapGoal > map ? Math.min(mapGoal, map + step) : Math.max(mapGoal, map - step);
+      busy = true;
+    }
+
+    if (home) {
+      home.t = calm.matches ? 1 : Math.min(1, home.t + dt / 0.8);
+      yaw = home.from * (1 - smooth(home.t));
+      if (home.t === 1) home = null;
       busy = true;
     }
 
@@ -1299,16 +1566,28 @@ function start(THREE) {
       if (sign.lit === goal) return;
       const change = calm.matches ? 1 : dt / 0.35;
       sign.lit = goal > sign.lit ? Math.min(goal, sign.lit + change) : Math.max(goal, sign.lit - change);
-      sign.wash.value = mix(0.2, 1, sign.lit);
-      sign.paints.forEach((m) => m.color.lerpColors(PALE, sign.full, sign.wash.value));
       busy = true;
     });
 
-    placeFigure(Boolean(walk));
+    const onTheWay = calm.matches ? 0 : map !== mapGoal ? 1 : walk ? 0.45 : 0;
+    const { moving } = nature.shared;
+    if (moving.value !== onTheWay) {
+      moving.value = moving.value < onTheWay ? Math.min(onTheWay, moving.value + dt / 0.15) : Math.max(onTheWay, moving.value - dt / 0.4);
+      busy = true;
+    }
+
+    nature.falling.visible = !calm.matches && !tooSlow;      // in a still picture nothing hangs in the air
+    evenPicture = !evenPicture;
+    draw(busy || evenPicture || !windy());      // while only the wind moves, every second picture gets new shadows
+    if (busy || windy()) wake();
+  }
+
+  function draw(shadows) {
+    placeFigure();
     placeCamera();
     placeSigns();
+    renderer.shadowMap.needsUpdate = shadows;
     renderer.render(world.scene, camera);
-    if (busy) wake();
   }
 
   function wake() {
@@ -1316,6 +1595,7 @@ function start(THREE) {
     queued = true;
     requestAnimationFrame(frame);
   }
+  renderer.domElement.addEventListener('webglcontextrestored', wake);      // draw again after a reset of the graphics chip
 
   /* ---------- Paper details under the road ---------- */
   function line(className, html) {
@@ -1353,6 +1633,7 @@ function start(THREE) {
     row.append(clear);
   }
 
+  const intro = panel.firstElementChild;       // the sentence that is there before the road
   function showPanel() {
     panel.textContent = '';
     button('prev').disabled = step(-1) < 0;
@@ -1362,7 +1643,7 @@ function start(THREE) {
       return;
     }
     if (current < 0) {
-      line('', `My papers in time order, from ${papers[0].date} to ${papers[papers.length - 1].date}. Press <b>Next paper</b> to walk the road, or click a sign, a field or a topic.`);
+      panel.append(intro);
       return;
     }
     const p = papers[current];
@@ -1391,7 +1672,8 @@ function start(THREE) {
   /* ---------- Moving around ---------- */
   function setMap(on) {
     mapGoal = on ? 1 : 0;
-    yaw = 0;
+    if (yaw && !drag?.moved) home = { from: yaw, t: 0 };
+    tooSlow = false;             // the other view may be easier to draw
     button('map').textContent = on && current >= 0 ? 'Back to the road' : 'See whole road';
     button('map').disabled = on && current < 0;
     wake();
@@ -1405,7 +1687,8 @@ function start(THREE) {
     if (!shown(papers[index])) light([]);
     const from = here;
     const to = stopAt(index);
-    const leanFrom = lean(current);
+    const leanFrom = sideways();
+    const back = stepBack();
     const riding = inCar() > 0.5;              // already in the car: stay in it
     const passed = world.spots.filter((_, i) => (stopAt(i) - from) * (stopAt(i) - to) < -0.01).length;
     const drive = riding || passed >= FAR - 1;
@@ -1416,7 +1699,10 @@ function start(THREE) {
     } else {
       const far = Math.abs(to - from);
       const time = drive ? Math.min(5200, Math.max(riding ? 1500 : 2600, (far / 13) * 1000)) : Math.min(3800, Math.max(900, (far / 5.5) * 1000));
-      walk = { drive, riding, from, to, leanFrom, leanTo: lean(index), t: 0, t0: performance.now(), time };
+      // On the way already: keep the pace, if it is in the right direction.
+      const pace = walk ? (6 * (walk.to - walk.from) * walk.t * (1 - walk.t) + walk.push * (1 - walk.t) * (1 - 3 * walk.t)) / walk.time : 0;
+      const push = pace * (to - from) > 0 ? Math.sign(pace) * Math.min(Math.abs(pace) * time, 2.5 * far) : 0;
+      walk = { drive, riding, from, to, leanFrom, leanTo: lean(index), back, push, t: 0, t0: performance.now(), time };
     }
     setMap(false);
     showPanel();
@@ -1469,33 +1755,42 @@ function start(THREE) {
     else return;
     e.preventDefault();
   });
+  // The frame around the road is only for readers who come with the Tab key, never after a click.
+  stage.addEventListener('focus', () => stage.classList.toggle('is-tabbed', stage.matches(':focus-visible')));
+  stage.addEventListener('blur', () => stage.classList.remove('is-tabbed'));
 
   const ray = new THREE.Raycaster();
   const mouse = new THREE.Vector2();
   const view = renderer.domElement;
+  // The paper whose sign, house or plate is seen under the pointer, or else the one whose place it is.
   function paperUnder(e) {
     const r = view.getBoundingClientRect();
     mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
     ray.setFromCamera(mouse, camera);
-    const found = ray.intersectObjects([...world.targets, ...world.signs], true)[0];
-    if (!found) return -1;
-    if (found.object.userData.paper !== undefined) return found.object.userData.paper;
-    return world.signs.indexOf(found.object.parent);
+    const hits = ray.intersectObjects(world.signs.map((sign) => sign.parent), true);
+    let found = (hits.find((hit) => hit.object.material.visible !== false) || hits[0])?.object;
+    while (found && found.userData.paper === undefined) found = found.parent;
+    return found ? found.userData.paper : -1;
   }
 
   let drag = null;
   view.addEventListener('pointerdown', (e) => {
-    drag = { x: e.clientX, yaw, moved: false };
+    // Not with the right button (it opens the menu of the browser) and not with a second finger (it zooms the page).
+    drag = e.button || e.ctrlKey || !e.isPrimary ? null : { x: e.clientX, moved: false };
   });
   view.addEventListener('pointermove', (e) => {
+    if (!e.buttons) drag = null;                 // let go outside of the picture
     if (drag) {
       const dx = e.clientX - drag.x;
       if (Math.abs(dx) > 6 && !drag.moved) {
         drag.moved = true;
+        drag.yaw = yaw;
+        home = null;
         view.setPointerCapture(e.pointerId);
       }
       if (drag.moved) {
         yaw = Math.max(-0.45, Math.min(0.45, drag.yaw - dx * 0.003));
+        busy = true;
         wake();
       }
     } else if (e.pointerType === 'mouse') {
@@ -1515,6 +1810,11 @@ function start(THREE) {
   const page = root.closest('.page__inner-wrap') || root;
   document.body.classList.add('road-page');     // lifts the text above the picture (see the styles)
   let lastSize = '';
+  function setSharpness() {
+    const [wide, tall] = canvas;
+    renderer.setPixelRatio(sharp * Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(9000000 / (wide * tall))));
+    renderer.setSize(wide, tall, false);
+  }
   function resize() {
     const w = stage.clientWidth;
     const h = stage.clientHeight;
@@ -1529,10 +1829,9 @@ function start(THREE) {
     const narrow = w < 600;
     if (!world || world.narrow !== narrow) {
       if (world) {
-        const shared = new Set([...Object.values(art), ...art.crowns]);
-        world.scene.traverse((o) => {
-          if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose();
-        });
+        world.scene.remove(nature.backdrop, nature.falling, nature.fade);
+        world.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+        world.sun.dispose();
       }
       world = build(narrow);
       walk = null;
@@ -1540,14 +1839,16 @@ function start(THREE) {
     }
     // The camera is fitted to the stage; the canvas shows more of the same view around it.
     above = up;
-    const tall = above + h + BELOW;
-    Object.assign(picture.style, { top: `${-above}px`, left: `${-side}px`, width: `${wide}px`, height: `${tall}px` });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(6500000 / (wide * tall))));
-    renderer.setSize(wide, tall, false);
-    paintSky(wide, tall, h);
+    const tall = above + h + below(wide);
+    const whole = document.documentElement.getBoundingClientRect().width;     // to the exact edge of the page
+    Object.assign(picture.style, { top: `${-box.top - window.scrollY}px`, left: `${-box.left}px`, width: `${whole}px`, height: `${tall}px` });
+    canvas = [wide, tall];
+    setSharpness();
+    nature.fitSky(wide, tall, above, h, side, narrow);
     camera.aspect = w / h;
     fitMap();
     camera.setViewOffset(w, h, -side, -above, wide, tall);
+    if (last) draw(true);        // at once, a canvas of a new size is empty
     wake();
   }
   resize();

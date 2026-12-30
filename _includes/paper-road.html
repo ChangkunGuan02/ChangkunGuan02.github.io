@@ -1,4 +1,6 @@
 {% assign road = site.data.paper_road %}
+{%- comment %} The page stands in the landscape itself instead of on a white card. On small screens the card stays until the 3D picture is there. {% endcomment %}
+<script>if (window.innerWidth > 924) document.body.classList.add('road-page');</script>
 <section class="paper-road" id="paper-road" aria-label="Publications as a 3D road">
   <ul class="paper-road__key" aria-label="Light up the papers of one field">
     <li class="paper-road__by">By field</li>
@@ -12,11 +14,14 @@
     <p class="paper-road__loading">Loading the road&hellip;</p>
   </div>
   <div class="paper-road__bar">
-    <button type="button" data-road="prev">&larr; Previous</button>
-    <button type="button" data-road="next" class="is-main">Next paper &rarr;</button>
-    <button type="button" data-road="map">See whole road</button>
+    <button type="button" data-road="prev" disabled>&larr; Previous</button>
+    <button type="button" data-road="next" class="is-main" disabled>Next paper &rarr;</button>
+    <button type="button" data-road="map" disabled>See whole road</button>
   </div>
-  <div class="paper-road__panel" aria-live="polite"></div>
+  {% assign in_order = site.publications | sort: "date" %}
+  <div class="paper-road__panel" aria-live="polite">
+    <p>My papers in time order, from {{ in_order.first.date | date: "%b %Y" }} to {{ in_order.last.date | date: "%b %Y" }}. Press <b>Next paper</b> to walk the road, or click a sign, a field or a topic.</p>
+  </div>
 </section>
 <noscript><style>.paper-road { display: none; }</style></noscript>
 <script type="application/json" id="paper-road-data">

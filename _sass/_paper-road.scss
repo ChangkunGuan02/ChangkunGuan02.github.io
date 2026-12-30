@@ -55,7 +55,7 @@
     &:hover { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.75); }
     &:focus-visible { outline: 3px solid $gt-gold; outline-offset: 2px; }
     &[aria-pressed="true"] { box-shadow: 0 0 0 3px #fff, 0 0 0 5px $gt-gold; }
-    &.is-pale { opacity: 0.45; }
+    &.is-pale:not(:hover) { box-shadow: inset 0 0 0 2em rgba(223, 230, 236, 0.38); }      /* not see-through: the mountains stand behind it */
   }
 
   .paper-road__by {
@@ -64,11 +64,16 @@
     color: $gt-navy;
     font-size: 0.72em;
     font-weight: 700;
+    text-shadow: 0 0 2px #fff, 0 0 4px #fff, 0 0 7px #fff, 0 0 10px #fff, 0 0 18px #fff;      /* readable in front of the mountains */
   }
 }
 
 /* Topics are white, the three colors belong to the fields */
-.paper-road__key--topic { column-gap: 11px; }
+.paper-road__key--topic {
+  column-gap: 11px;
+
+  @media (min-width: 1360px) { margin-right: -48px; }      /* all in one row, also in wider fonts */
+}
 
 .paper-road__key--topic button {
   background: #fff;
@@ -78,18 +83,25 @@
   text-transform: none;
 
   &[aria-pressed="true"] { background: #f6edcb; }
-  &.is-pale { opacity: 0.6; }
+  &.is-pale:not(:hover) { background: #e4eaef; color: #5b7186; box-shadow: none; }
 }
 
 .paper-road__stage {
   position: relative;
   z-index: 0;
   height: clamp(520px, 78vh, 700px);
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   user-select: none;
 
   &:focus { outline: none; }
-  &:focus-visible { outline: 2px dashed $gt-gold; outline-offset: -4px; border-radius: 12px; }
+  &.is-tabbed::after {             /* above the picture, for readers who use the keyboard */
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 3px dashed $gt-navy;
+    border-radius: 12px;
+    pointer-events: none;
+  }
 
   canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 }
@@ -99,9 +111,6 @@
   inset: 0;                      /* size and place come from paper-road.js */
   overflow: hidden;
   animation: paper-road-in 0.9s ease both;
-  /* The meadow thins out into the page below the road */
-  -webkit-mask-image: linear-gradient(to top, transparent, #000 190px);
-  mask-image: linear-gradient(to top, transparent, #000 190px);
 }
 
 @keyframes paper-road-in { from { opacity: 0; } }
@@ -114,6 +123,7 @@
   text-align: center;
   color: $gt-navy;
   font-size: 0.85em;
+  text-shadow: 0 0 3px #fff, 0 0 8px #fff, 0 0 14px #fff;
 }
 
 .paper-road__bar {
@@ -136,7 +146,7 @@
     &:hover { border-color: $gt-navy; }
     &:focus-visible { outline: 3px solid $gt-gold; }
     &.is-main { border-color: $gt-navy; background: $gt-navy; color: #fff; }
-    &.is-main:hover { background: $gt-blue; }
+    &.is-main:hover:not(:disabled) { background: $gt-blue; }
     &:disabled { background: rgba(255, 255, 255, 0.72); color: #7b8794; cursor: default; }
   }
 }

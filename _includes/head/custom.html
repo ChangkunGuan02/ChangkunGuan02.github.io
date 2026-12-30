@@ -2,6 +2,16 @@
 
 <!-- start custom head snippets -->
 
+<!-- The landscape follows the season (northern half of the world). ?season=summer at the end of the address shows another one. -->
+<script>
+  (function () {
+    var seasons = ['winter', 'spring', 'summer', 'autumn'];
+    var asked = (/[?&]season=(\w+)/.exec(window.location.search) || [])[1];
+    var today = seasons[Math.floor(((new Date().getMonth() + 1) % 12) / 3)];
+    document.documentElement.setAttribute('data-season', seasons.indexOf(asked) < 0 ? today : asked);
+  }());
+</script>
+
 <link rel="icon" type="image/svg+xml" href="{{ base_path }}/images/favicon.svg">
 <meta name="theme-color" content="#003057">
 <link rel="stylesheet" href="{{ base_path }}/assets/css/academicons.css"/>
