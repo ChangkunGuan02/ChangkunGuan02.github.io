@@ -90,11 +90,11 @@ function start(THREE) {
   stage.append(picture);
   const camera = new THREE.PerspectiveCamera(MAP_VIEW, 1, 0.5, 500);
 
-  let photoTexture = null;
   let world = null;              // rebuilt when the page changes between wide and narrow
   let current = -1;              // -1 = before the first paper
   let here = 0;                  // distance walked along the road
   let facing = Math.PI / 2;
+  let pose = 1;                  // 1 = one arm up towards the sign, 0 = walking
   let walk = null;
   let map = 1;                   // 1 = whole road, 0 = next to the figure
   let mapGoal = 1;
@@ -551,6 +551,101 @@ function start(THREE) {
   }
   const art = drawNature();
 
+  /* ---------- The walking figure: a little pig hero, dressed like the picture above it ---------- */
+  function pigHero() {
+    const paint = (color, roughness = 0.65) => new THREE.MeshStandardMaterial({ color, roughness });
+    const skin = paint('#f2989f');
+    const rosy = paint('#e2707e');
+    const suit = paint('#b9211c');
+    const gold = paint('#eda32c', 0.5);
+    const lens = paint('#ecd64e', 0.3);
+    const black = paint('#1d1a1c', 0.25);
+    const silver = new THREE.MeshStandardMaterial({ color: '#c9ced5', roughness: 0.38, metalness: 0.25, side: THREE.DoubleSide });
+    const me = new THREE.Group();
+    // One part: shape, colour, place, size and tilt.
+    function part(geometry, material, [x, y, z], [sx, sy, sz] = [1, 1, 1], [rx, ry, rz] = [0, 0, 0], parent = me) {
+      const m = new THREE.Mesh(geometry, material);
+      m.position.set(x, y, z);
+      m.scale.set(sx, sy, sz);
+      m.rotation.set(rx, ry, rz);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      parent.add(m);
+      return m;
+    }
+    const ball = new THREE.SphereGeometry(1, 32, 24);
+    const joint = (x, y) => {
+      const g = new THREE.Group();
+      g.position.set(x, y, 0);
+      me.add(g);
+      return g;
+    };
+
+    const legs = [-1, 1].map((k) => {
+      const leg = joint(k * 0.2, 0.52);
+      part(new THREE.CapsuleGeometry(0.14, 0.16, 6, 16), suit, [0, -0.14, 0], undefined, undefined, leg);
+      part(ball, suit, [0, -0.38, 0.05], [0.17, 0.13, 0.23], undefined, leg);
+      part(new THREE.TorusGeometry(0.135, 0.035, 10, 24), gold, [0, -0.24, 0], undefined, [Math.PI / 2, 0, 0], leg);
+      return leg;
+    });
+    const arms = [-1, 1].map((k) => {
+      const arm = joint(k * 0.4, 1.08);
+      part(new THREE.CapsuleGeometry(0.1, 0.24, 6, 16), suit, [k * 0.07, -0.16, 0.02], undefined, [0, 0, k * 0.35], arm);
+      part(ball, suit, [k * 0.17, -0.42, 0.03], [0.12, 0.13, 0.12], undefined, arm);
+      part(new THREE.TorusGeometry(0.1, 0.04, 10, 24), gold, [k * 0.125, -0.3, 0.025], undefined, [Math.PI / 2, k * -0.35, 0], arm);
+      return arm;
+    });
+
+    // Round body with a golden pig nose on the chest, and a curly tail.
+    part(ball, suit, [0, 0.82, 0], [0.46, 0.48, 0.42]);
+    part(ball, gold, [0, 0.9, 0.385], [0.17, 0.12, 0.06], [-0.2, 0, 0]);
+    [-1, 1].forEach((k) => {
+      part(ball, suit, [k * 0.05, 0.905, 0.44], [0.025, 0.04, 0.015], [-0.2, 0, 0]);
+      part(ball, gold, [k * 0.11, 1.06, 0.355], [0.035, 0.035, 0.03]);
+    });
+    part(new THREE.TorusGeometry(0.33, 0.05, 10, 32), suit, [0, 1.2, 0], undefined, [Math.PI / 2, 0, 0]);
+    part(new THREE.TorusGeometry(0.075, 0.028, 8, 20, 5), skin, [0, 0.62, -0.46], undefined, [0, 0.6, 0]);
+
+    // Big head with a snout and a smile, in a silver helmet with yellow goggles.
+    part(ball, skin, [0, 1.58, 0], [0.56, 0.5, 0.5]);
+    part(new THREE.SphereGeometry(1, 40, 24, 0, Math.PI * 2, 0, Math.PI * 0.6), silver, [0, 1.6, -0.02], [0.6, 0.545, 0.545], [-0.62, 0, 0]);
+    part(new THREE.TorusGeometry(0.55, 0.075, 12, 40, 1.9), silver, [0, 1.62, 0], undefined, [0, -Math.PI / 2, 0.42]);
+    [-1, 1].forEach((k) => {
+      part(ball, silver, [k * 0.6, 1.58, 0.02], [0.08, 0.24, 0.17], [0, 0, k * -0.08]);
+      part(ball, lens, [k * 0.215, 1.7, 0.43], [0.165, 0.135, 0.1], [-0.15, k * 0.38, k * 0.12]);
+      part(ball, rosy, [k * 0.39, 1.47, 0.32], [0.085, 0.055, 0.05], [0, k * 0.75, 0]);
+      part(ball, rosy, [k * 0.065, 1.51, 0.63], [0.03, 0.045, 0.02]);
+    });
+    part(ball, paint('#ee8590'), [0, 1.51, 0.51], [0.19, 0.135, 0.13]);
+    part(new THREE.TorusGeometry(0.2, 0.02, 8, 28, 2), black, [0, 1.5, 0.47], undefined, [0.3, 0, Math.PI * 1.5 - 1]);
+    return { me, legs, arms };
+  }
+
+  // The picture on the pin above the figure.
+  const portrait = canvasTexture(512, 608, (ctx) => {
+    ctx.fillStyle = NAVY;
+    ctx.beginPath();
+    ctx.moveTo(168, 472);
+    ctx.lineTo(256, 604);
+    ctx.lineTo(344, 472);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(256, 252, 248, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  const photo = new Image();
+  photo.onload = () => {
+    const ctx = portrait.image.getContext('2d');
+    ctx.beginPath();
+    ctx.arc(256, 252, 222, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(photo, 4, 0, 102, 102, 34, 30, 444, 444);   // without the caption
+    portrait.needsUpdate = true;
+    wake();
+  };
+  photo.src = data.photo;
+
   /* ---------- Building the landscape ---------- */
   function build(narrow) {
     const plan = layout(narrow);
@@ -870,61 +965,17 @@ function start(THREE) {
     upClose.forEach((m) => { m.castShadow = false; });
 
     /* The figure */
-    const me = new THREE.Group();
+    const { me, legs, arms } = pigHero();
     scene.add(me);
-    const capsule = (r, len) => new THREE.CapsuleGeometry(r, len, 6, 14);
-    function limb(r, len, material, x, y) {
-      const pivot = new THREE.Group();
-      pivot.position.set(x, y, 0);
-      me.add(pivot);
-      mesh(capsule(r, len), material, pivot, 0, -(len / 2 + r * 0.6), 0);
-      return pivot;
-    }
-    const legs = [limb(0.13, 0.42, mats.dark, -0.15, 0.72), limb(0.13, 0.42, mats.dark, 0.15, 0.72)];
-    const arms = [limb(0.09, 0.42, mats.navy, -0.36, 1.32), limb(0.09, 0.42, mats.navy, 0.36, 1.32)];
-    mesh(capsule(0.27, 0.36), mats.navy, me, 0, 1.06, 0);
-    mesh(block(0.42, 0.52, 0.24, 0.16, 0.07), mats.gold, me, 0, 1.12, -0.32);
-    mesh(new THREE.SphereGeometry(0.27, 24, 18), mats.skin, me, 0, 1.74, 0);
-    mesh(new THREE.SphereGeometry(0.295, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), mats.hair, me, 0, 1.77, -0.03).rotation.x = -0.35;
 
-    // Photo pin above the figure.
-    const pin = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, opacity: 0, depthTest: false, fog: false }));
+    // Its portrait on a pin above it.
+    const pin = new THREE.Sprite(new THREE.SpriteMaterial({ map: portrait, transparent: true, depthTest: false, fog: false, toneMapped: false }));
     pin.renderOrder = 5;
     pin.center.set(0.5, 0);
     scene.add(pin);
 
     return { narrow, plan, spots, stand, startAt, scene, signs, targets, me, legs, arms, pin, box3, upClose, mapEye: new THREE.Vector3(), mapLook: new THREE.Vector3() };
   }
-
-  function showPhoto() {
-    if (!photoTexture || !world) return;
-    world.pin.material.map = photoTexture;
-    world.pin.material.opacity = 1;
-    world.pin.material.needsUpdate = true;
-  }
-  const photo = new Image();
-  photo.onload = () => {
-    photoTexture = canvasTexture(256, 304, (ctx) => {
-      ctx.fillStyle = NAVY;
-      ctx.beginPath();
-      ctx.moveTo(84, 236);
-      ctx.lineTo(128, 302);
-      ctx.lineTo(172, 236);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(128, 126, 124, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(128, 126, 110, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(photo, 18, 16, 220, 220);
-      ctx.restore();
-    });
-    showPhoto();
-    wake();
-  };
-  photo.src = data.photo;
 
   /* ---------- Cameras ---------- */
   const eye = new THREE.Vector3();
@@ -1034,9 +1085,12 @@ function start(THREE) {
     legs[1].rotation.x = -swing;
     arms[0].rotation.x = -swing * 0.8;
     arms[1].rotation.x = swing * 0.8;
+    const left = Math.sin(facing) < 0;      // the sign is on this side
+    arms[0].rotation.z = left ? -1.9 * pose : 0;
+    arms[1].rotation.z = left ? 0 : 1.9 * pose;
     const size = mix(world.narrow ? 1.05 : 0.88, 1.9 * grow(p.z), smooth(map));
     pin.scale.set(size, size * (304 / 256), 1);
-    pin.position.set(p.x, 2.12, p.z);
+    pin.position.set(p.x, 2.32, p.z);
   }
 
   /* ---------- Animation: only runs while something moves ---------- */
@@ -1062,12 +1116,15 @@ function start(THREE) {
       if (walk.t === 1) walk = null;
     } else if (current >= 0) {
       const { plot } = world.spots[current];
-      const p = world.plan.at(here);
-      busy = turnToward(Math.atan2(plot.x - p.x, plot.z - p.z), dt * 8);
+      busy = turnToward(plot.x > world.plan.at(here).x ? 0.45 : -0.45, dt * 8);
     } else {
-      const t = world.plan.along(here);
-      busy = turnToward(Math.atan2(t.x, t.z), 1);
+      busy = turnToward(0.45, 1);
     }
+
+    const raise = walk ? 0 : 1;
+    pose += (raise - pose) * Math.min(1, dt * 9);
+    if (Math.abs(raise - pose) > 0.01) busy = true;
+    else pose = raise;
 
     if (map !== mapGoal) {
       const step = calm.matches ? 1 : dt / 1.2;
@@ -1225,7 +1282,6 @@ function start(THREE) {
       world = build(narrow);
       walk = null;
       here = stopAt(current);
-      showPhoto();
     }
     // The camera keeps its picture of the road; the canvas only shows more sky above it.
     above = up;

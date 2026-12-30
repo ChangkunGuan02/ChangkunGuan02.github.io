@@ -16,7 +16,7 @@
 <noscript><style>.paper-road { display: none; }</style></noscript>
 <script type="application/json" id="paper-road-data">
 {
-  "photo": {{ "/images/profile-portrait.jpg" | jsonify }},
+  "photo": {{ base_path | append: "/images/profile-cartoon.jpg" | jsonify }},
   "plain": {{ road.plain_area | jsonify }},
   "areas": {{ road.areas | jsonify }},
   "papers": [
