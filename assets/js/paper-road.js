@@ -551,6 +551,30 @@ function start(THREE) {
   }
   const art = drawNature();
 
+  /* ---------- Rounded solids ---------- */
+  // A solid with rounded corners (r) and soft edges (soft).
+  function rounded(corners, d, r, soft) {
+    const shape = new THREE.Shape();
+    const n = corners.length;
+    corners.forEach(([x, y], i) => {
+      const towards = ([ax, ay]) => {
+        const t = Math.min(0.5, r / Math.hypot(ax - x, ay - y));
+        return [x + (ax - x) * t, y + (ay - y) * t];
+      };
+      const from = towards(corners[(i + n - 1) % n]);
+      const to = towards(corners[(i + 1) % n]);
+      if (i) shape.lineTo(...from);
+      else shape.moveTo(...from);
+      shape.bezierCurveTo(mix(from[0], x, 0.55), mix(from[1], y, 0.55), mix(to[0], x, 0.55), mix(to[1], y, 0.55), ...to);
+    });
+    shape.closePath();
+    const g = new THREE.ExtrudeGeometry(shape, {
+      depth: d - 2 * soft, curveSegments: 10, bevelEnabled: soft > 0, bevelThickness: soft, bevelSize: soft, bevelOffset: -soft, bevelSegments: 5,
+    });
+    return g.translate(0, 0, soft - d / 2);
+  }
+  const block = (w, h, d, r, soft = 0) => rounded([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], d, r, soft);
+
   /* ---------- The walking figure: a little pig hero, dressed like the picture above it ---------- */
   function pigHero() {
     const paint = (color, roughness = 0.65) => new THREE.MeshStandardMaterial({ color, roughness });
@@ -619,6 +643,66 @@ function start(THREE) {
     part(ball, paint('#ee8590'), [0, 1.51, 0.51], [0.19, 0.135, 0.13]);
     part(new THREE.TorusGeometry(0.2, 0.02, 8, 28, 2), black, [0, 1.5, 0.47], undefined, [0.3, 0, Math.PI * 1.5 - 1]);
     return { me, legs, arms };
+  }
+
+  /* ---------- Its little open car, for long trips ---------- */
+  function pigCar() {
+    const paint = (color, roughness = 0.4) => new THREE.MeshStandardMaterial({ color, roughness });
+    const body = paint('#f5bd2e');
+    const cream = paint('#fff4d8');
+    const dark = paint('#2b2a30', 0.8);
+    const white = paint('#ffffff', 0.3);
+    const pink = paint('#f0909a', 0.6);
+    const rosy = paint('#cf5a6a', 0.6);
+    const silver = new THREE.MeshStandardMaterial({ color: '#cfd4da', roughness: 0.3, metalness: 0.3 });
+    const glass = new THREE.MeshStandardMaterial({ color: '#d8f0fa', roughness: 0.1, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+    const car = new THREE.Group();
+    function part(geometry, material, [x, y, z], [sx, sy, sz] = [1, 1, 1], [rx, ry, rz] = [0, 0, 0], parent = car) {
+      const m = new THREE.Mesh(geometry, material);
+      m.position.set(x, y, z);
+      m.scale.set(sx, sy, sz);
+      m.rotation.set(rx, ry, rz);
+      m.castShadow = material !== glass;
+      m.receiveShadow = true;
+      parent.add(m);
+      return m;
+    }
+    const ball = new THREE.SphereGeometry(1, 32, 24);
+
+    // Round body, open at the top, with a bonnet and a boot.
+    part(block(1.36, 0.52, 2.5, 0.24, 0.2), body, [0, 0.5, 0]);
+    part(ball, body, [0, 0.64, 0.82], [0.6, 0.27, 0.52]);
+    part(ball, body, [0, 0.66, -0.84], [0.6, 0.27, 0.46]);
+    part(ball, dark, [0, 0.74, -0.05], [0.56, 0.07, 0.56]);
+    part(new THREE.TorusGeometry(0.58, 0.075, 12, 40), cream, [0, 0.78, -0.05], undefined, [Math.PI / 2, 0, 0]);
+    part(block(1.02, 0.42, 0.04, 0.17), glass, [0, 1.0, 0.56], undefined, [-0.32, 0, 0]);
+    part(new THREE.TorusGeometry(0.17, 0.03, 8, 24), dark, [0, 0.98, 0.42], undefined, [-0.5, 0, 0]);
+
+    // A friendly face: headlight eyes, a pig nose and a bumper.
+    [-1, 1].forEach((k) => {
+      part(ball, white, [k * 0.4, 0.72, 1.14], [0.18, 0.18, 0.12]);
+      part(ball, dark, [k * 0.38, 0.72, 1.235], [0.085, 0.1, 0.04]);
+      part(ball, white, [k * 0.38 + 0.03, 0.765, 1.27], [0.03, 0.03, 0.02]);
+      part(ball, rosy, [k * 0.06, 0.56, 1.4], [0.03, 0.045, 0.02]);
+      part(ball, paint('#d63a30'), [k * 0.45, 0.6, -1.22], [0.1, 0.08, 0.05]);
+    });
+    part(ball, pink, [0, 0.56, 1.29], [0.18, 0.125, 0.12]);
+    [1.28, -1.28].forEach((z) => part(new THREE.CapsuleGeometry(0.065, 1.0, 6, 14), silver, [0, 0.33, z], undefined, [0, 0, Math.PI / 2]));
+
+    const wheels = [[-1, 0.78], [1, 0.78], [-1, -0.78], [1, -0.78]].map(([k, z]) => {
+      const wheel = new THREE.Group();
+      wheel.position.set(k * 0.64, 0.29, z);
+      car.add(wheel);
+      part(new THREE.CylinderGeometry(0.29, 0.29, 0.22, 32), dark, [0, 0, 0], undefined, [0, 0, Math.PI / 2], wheel);
+      part(ball, cream, [k * 0.1, 0, 0], [0.05, 0.18, 0.18], undefined, wheel);
+      [0, 1, 2].forEach((i) => {
+        const a = (i / 3) * Math.PI * 2;
+        part(ball, body, [k * 0.14, Math.cos(a) * 0.1, Math.sin(a) * 0.1], [0.025, 0.04, 0.04], undefined, wheel);
+      });
+      part(new THREE.TorusGeometry(0.33, 0.07, 10, 24, Math.PI), body, [k * 0.64, 0.31, z], undefined, [0, Math.PI / 2, 0]);
+      return wheel;
+    });
+    return { car, wheels };
   }
 
   // The picture on the pin above the figure.
@@ -692,28 +776,6 @@ function start(THREE) {
       return m;
     }
     const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-    // A solid with rounded corners (r) and soft edges (soft).
-    function rounded(corners, d, r, soft) {
-      const shape = new THREE.Shape();
-      const n = corners.length;
-      corners.forEach(([x, y], i) => {
-        const towards = ([ax, ay]) => {
-          const t = Math.min(0.5, r / Math.hypot(ax - x, ay - y));
-          return [x + (ax - x) * t, y + (ay - y) * t];
-        };
-        const from = towards(corners[(i + n - 1) % n]);
-        const to = towards(corners[(i + 1) % n]);
-        if (i) shape.lineTo(...from);
-        else shape.moveTo(...from);
-        shape.bezierCurveTo(mix(from[0], x, 0.55), mix(from[1], y, 0.55), mix(to[0], x, 0.55), mix(to[1], y, 0.55), ...to);
-      });
-      shape.closePath();
-      const g = new THREE.ExtrudeGeometry(shape, {
-        depth: d - 2 * soft, curveSegments: 10, bevelEnabled: soft > 0, bevelThickness: soft, bevelSize: soft, bevelOffset: -soft, bevelSegments: 5,
-      });
-      return g.translate(0, 0, soft - d / 2);
-    }
-    const block = (w, h, d, r, soft = 0) => rounded([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], d, r, soft);
 
     // Distance from a place to the nearest road or house.
     const coarse = path.filter((_, i) => i % 3 === 0);
@@ -967,6 +1029,15 @@ function start(THREE) {
     /* The figure */
     const { me, legs, arms } = pigHero();
     scene.add(me);
+    const { car, wheels } = pigCar();
+    car.visible = false;
+    scene.add(car);
+    const smoke = [0, 1, 2, 3].map(() => {
+      const puff = mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, transparent: true }), scene);
+      puff.castShadow = false;
+      puff.visible = false;
+      return puff;
+    });
 
     // Its portrait on a pin above it.
     const pin = new THREE.Sprite(new THREE.SpriteMaterial({ map: portrait, transparent: true, depthTest: false, fog: false, toneMapped: false }));
@@ -974,7 +1045,7 @@ function start(THREE) {
     pin.center.set(0.5, 0);
     scene.add(pin);
 
-    return { narrow, plan, spots, stand, startAt, scene, signs, targets, me, legs, arms, pin, box3, upClose, mapEye: new THREE.Vector3(), mapLook: new THREE.Vector3() };
+    return { narrow, plan, spots, stand, startAt, scene, signs, targets, me, legs, arms, car, wheels, smoke, pin, box3, upClose, mapEye: new THREE.Vector3(), mapLook: new THREE.Vector3() };
   }
 
   /* ---------- Cameras ---------- */
@@ -995,6 +1066,11 @@ function start(THREE) {
     if (world.narrow) eye.set(p.x + side, 7, p.z + 10.5);
     else eye.set(p.x + side, 4.5, p.z + 5.7);
     look.set(p.x + side, world.narrow ? 1.4 : 1.1, p.z - 2.6);
+    if (walk && walk.drive) {
+      const high = Math.sin(walk.t * Math.PI) ** 0.8;      // steps back to show the car and the road
+      eye.y += 3.4 * high;
+      eye.z += 3.6 * high;
+    }
     const m = smooth(map);
     world.upClose.forEach((o) => { o.visible = map < 0.7; });   // too small to see from far away
     eye.lerp(mapEye, m);
@@ -1075,8 +1151,17 @@ function start(THREE) {
     }
   }
 
+  // 0 = on foot, 1 = in the car (slightly more while the car pops up).
+  function inCar() {
+    if (!walk || !walk.drive) return 0;
+    const t = clamp01(Math.min(walk.riding ? 1 : walk.t / 0.09, (1 - walk.t) / 0.07));
+    return t * (1 + 0.35 * Math.sin(t * Math.PI));
+  }
+
   function placeFigure(stepping) {
-    const { plan, me, legs, arms, pin } = world;
+    const { plan, me, legs, arms, car, wheels, smoke, pin } = world;
+    const ride = inCar();
+    stepping = stepping && !walk.drive;
     const p = plan.at(here);
     me.position.set(p.x, 0.03 + (stepping ? Math.abs(Math.sin(here * 2.6)) * 0.06 : 0), p.z);
     me.rotation.y = facing;
@@ -1088,9 +1173,35 @@ function start(THREE) {
     const left = Math.sin(facing) < 0;      // the sign is on this side
     arms[0].rotation.z = left ? -1.9 * pose : 0;
     arms[1].rotation.z = left ? 0 : 1.9 * pose;
+
+    // Long trips: the car pops up, the pig sits in it, and it leaves small puffs of smoke.
+    car.visible = ride > 0;
+    legs.forEach((leg) => { leg.visible = ride < 0.5; });
+    if (ride > 0) {
+      const way = Math.sign(walk.to - walk.from) || 1;
+      const bounce = Math.sin(here * 2.2) * 0.025;
+      car.position.set(p.x, 0.03 + bounce, p.z);
+      car.rotation.y = facing;
+      car.scale.setScalar(Math.max(0.01, ride));
+      wheels.forEach((wheel) => { wheel.rotation.x = (here * way) / 0.29; });
+      me.position.y = 0.03 + bounce + 0.16 * Math.min(1, ride);
+      arms.forEach((arm, i) => {
+        arm.rotation.x = -1.15 * Math.min(1, ride);
+        arm.rotation.z = (i ? -0.45 : 0.45) * Math.min(1, ride);
+      });
+      smoke.forEach((puff, i) => {
+        const age = (here * 0.55 + i / smoke.length) % 1;
+        const old = way > 0 ? age : 1 - age;
+        const back = plan.at(here - way * (1.45 + old * 1.5));
+        puff.position.set(back.x, 0.3 + old * 0.55, back.z);
+        puff.scale.setScalar(0.07 + old * 0.17);
+        puff.material.opacity = 0.75 * (1 - old) * Math.min(1, ride);
+      });
+    }
+    smoke.forEach((puff) => { puff.visible = ride > 0.9; });
     const size = mix(world.narrow ? 1.05 : 0.88, 1.9 * grow(p.z), smooth(map));
     pin.scale.set(size, size * (304 / 256), 1);
-    pin.position.set(p.x, 2.32, p.z);
+    pin.position.set(p.x, 2.32 + 0.16 * Math.min(1, ride), p.z);
   }
 
   /* ---------- Animation: only runs while something moves ---------- */
@@ -1187,6 +1298,7 @@ function start(THREE) {
     wake();
   }
 
+  const FAR = 3;                 // from this many papers away, the figure takes the car
   const stopAt = (i) => (i < 0 ? world.startAt : world.spots[i].at - world.stand);
 
   function goTo(index) {
@@ -1194,13 +1306,17 @@ function start(THREE) {
     const from = here;
     const to = stopAt(index);
     const leanFrom = lean(current);
+    const riding = inCar() > 0.5;              // already in the car: stay in it
+    const passed = world.spots.filter((_, i) => (stopAt(i) - from) * (stopAt(i) - to) < -0.01).length;
+    const drive = riding || passed >= FAR - 1;
     current = index;
     if (calm.matches || Math.abs(to - from) < 0.01) {
       here = to;
       walk = null;
     } else {
-      const time = Math.min(3800, Math.max(900, (Math.abs(to - from) / 5.5) * 1000));
-      walk = { from, to, leanFrom, leanTo: lean(index), t: 0, t0: performance.now(), time };
+      const far = Math.abs(to - from);
+      const time = drive ? Math.min(5200, Math.max(riding ? 1500 : 2600, (far / 13) * 1000)) : Math.min(3800, Math.max(900, (far / 5.5) * 1000));
+      walk = { drive, riding, from, to, leanFrom, leanTo: lean(index), t: 0, t0: performance.now(), time };
     }
     setMap(false);
     showPanel();
