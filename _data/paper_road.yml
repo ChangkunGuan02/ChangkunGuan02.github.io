@@ -16,6 +16,10 @@ areas:
     name: "Mathematical Optimization"
     color: "#003057"
 
+# The "By topic" labels, in this order. A paper can have several topics, and
+# choosing several topics shows the papers that have all of them.
+topics: ["Agents", "LLM", "Online Learning", "Learning to Optimize", "Decomposition", "Supply Chain", "Combinatorial Optimization"]
+
 # Papers outside the three areas get a plain white sign with this name.
 plain_area: "Operator Theory"
 
@@ -23,47 +27,58 @@ papers:
   2026-optagent:
     area: mlxopt
     short: "OPTAgent"
+    topics: ["Agents", "LLM"]
     project: 2026-optagent
   2026-decompgym:
     area: mlxopt
     short: "DecompGym"
+    topics: ["Agents", "LLM", "Decomposition"]
     project: 2026-decompgym
   2026-pacs-diffusion-lm:
     area: ml
     short: "Match the Canvas"
+    topics: ["LLM"]
     project: 2026-pacs
   2026-adversarial-multiobjective-bandits:
     area: ml
     short: "Adversarial Bandits"
+    topics: ["Online Learning"]
     project: 2026-adversarial-bandits
   2026-combinatorial-testing:
     area: optimization
     short: "Combinatorial Testing"
+    topics: ["Combinatorial Optimization"]
     project: 2024-covering-arrays
   2026-supply-chain-planning:
     area: optimization
     short: "Supply Chain Planning"
+    topics: ["Supply Chain", "Decomposition"]
     project: 2026-supply-chain
   2026-order-fulfillment-proxies:
     area: mlxopt
     short: "Fulfillment Proxies"
+    topics: ["Learning to Optimize", "Supply Chain"]
     project: 2025-order-fulfillment
   2026-proxy-benders-decomposition:
     area: mlxopt
     short: "Proxy Benders"
+    topics: ["Learning to Optimize", "Decomposition"]
     project: 2026-proxy-benders
   2026-multiobjective-bandits:
     area: ml
     short: "Stochastic Bandits"
+    topics: ["Online Learning"]
     project: 2026-multiobjective-bandits
   2026-skillsbench:
     area: ml
     short: "SkillsBench"
+    topics: ["Agents", "LLM"]
     project: 2026-skillsbench
     link: "https://openreview.net/pdf?id=Utmr8dZbrt"
   2025-deep-contextual-order-fulfillment:
     area: mlxopt
     short: "Real-Time Fulfillment"
+    topics: ["Learning to Optimize", "Supply Chain"]
     project: 2025-order-fulfillment
   2024-crouzeix-nilpotent-matrices:
     area: plain
@@ -72,4 +87,5 @@ papers:
   2024-precedence-constrained-quadratic-knapsack:
     area: optimization
     short: "Quadratic Knapsack"
+    topics: ["Combinatorial Optimization"]
     project: 2024-pcqkp

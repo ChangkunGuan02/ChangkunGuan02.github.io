@@ -98,7 +98,9 @@ function start(THREE) {
   let walk = null;
   let map = 1;                   // 1 = whole road, 0 = next to the figure
   let mapGoal = 1;
-  let only = null;               // the one area that is lit up, or null for all
+  let lit = [];                  // the chosen labels: one field, or one or more topics; empty = all papers
+  const fits = (p, label) => (label.dataset.topic ? p.topics.includes(label.dataset.topic) : p.area === label.dataset.area);
+  const shown = (p) => lit.every((label) => fits(p, label));
   let yaw = 0;                   // turned by dragging
   let last = 0;
   let queued = false;
@@ -1227,9 +1229,9 @@ function start(THREE) {
       busy = true;
     }
 
-    // Signs outside the lit area turn pale.
+    // Signs that do not fit every chosen label turn pale.
     world.signs.forEach(({ userData: sign }, i) => {
-      const goal = only && papers[i].area !== only ? 0 : 1;
+      const goal = shown(papers[i]) ? 1 : 0;
       if (sign.lit === goal) return;
       const change = calm.matches ? 1 : dt / 0.35;
       sign.lit = goal > sign.lit ? Math.min(goal, sign.lit + change) : Math.max(goal, sign.lit - change);
@@ -1260,17 +1262,43 @@ function start(THREE) {
     return p;
   }
 
+  // What the chosen labels have in common, with a button to every paper.
+  function showChoice() {
+    const found = papers.map((p, i) => i).filter((i) => shown(papers[i]));
+    const names = lit.map((label) => `<b>${label.textContent}</b>`);
+    const last = names.pop();
+    const all = names.length ? `${names.join(', ')} and ${last}` : last;
+    line('', `${found.length} ${found.length === 1 ? 'paper' : 'papers'} ${lit[0].dataset.topic ? 'on' : 'in'} ${all}`);
+    const row = line('paper-road__found', '');
+    found.forEach((i) => {
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.textContent = papers[i].short;
+      go.addEventListener('click', () => goTo(i));
+      row.append(go);
+    });
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'is-clear';
+    clear.textContent = 'Show all papers';
+    clear.addEventListener('click', () => {
+      light([]);
+      showPanel();
+      wake();
+    });
+    row.append(clear);
+  }
+
   function showPanel() {
     panel.textContent = '';
     button('prev').disabled = step(-1) < 0;
     button('next').disabled = step(1) < 0;
-    if (only && mapGoal === 1) {
-      const count = papers.filter((p) => p.area === only).length;
-      line('', `${count} papers in <b>${areas[only].name}</b>. Press <b>Next paper</b> to visit them, or click the label again to see all papers.`);
+    if (lit.length && mapGoal === 1) {
+      showChoice();
       return;
     }
     if (current < 0) {
-      line('', `My papers in time order, from ${papers[0].date} to ${papers[papers.length - 1].date}. Press <b>Next paper</b> to walk the road, or click a sign or a color label.`);
+      line('', `My papers in time order, from ${papers[0].date} to ${papers[papers.length - 1].date}. Press <b>Next paper</b> to walk the road, or click a sign, a field or a topic.`);
       return;
     }
     const p = papers[current];
@@ -1309,7 +1337,7 @@ function start(THREE) {
 
   function goTo(index) {
     if (index < 0 || index >= papers.length) return;
-    if (only && papers[index].area !== only) light(null);
+    if (!shown(papers[index])) light([]);
     const from = here;
     const to = stopAt(index);
     const leanFrom = lean(current);
@@ -1329,27 +1357,38 @@ function start(THREE) {
     showPanel();
   }
 
-  // The neighbouring paper, within the lit area if there is one; -1 = none.
+  // The neighbouring paper, within the lit papers; -1 = none.
   function step(way) {
     for (let i = current + way; i >= 0 && i < papers.length; i += way) {
-      if (!only || papers[i].area === only) return i;
+      if (shown(papers[i])) return i;
     }
     return -1;
   }
   const next = () => goTo(step(1));
   const previous = () => goTo(step(-1));
 
-  // Light up one area: the signs of all other papers turn pale.
-  const labels = [...root.querySelectorAll('[data-area]')];
-  function light(area) {
-    only = area;
+  // Light up the papers that fit every chosen label; all other signs turn pale.
+  // Labels in the same row that share no paper with the choice turn pale too.
+  const labels = [...root.querySelectorAll('.paper-road__key button')];
+  const together = (list) => papers.some((p) => list.every((label) => fits(p, label)));
+  function light(chosen) {
+    lit = chosen;
     labels.forEach((label) => {
-      label.setAttribute('aria-pressed', String(label.dataset.area === only));
-      label.classList.toggle('is-pale', Boolean(only) && label.dataset.area !== only);
+      const on = lit.includes(label);
+      const sameRow = lit.length > 0 && label.closest('ul') === lit[0].closest('ul');
+      label.setAttribute('aria-pressed', String(on));
+      label.classList.toggle('is-pale', sameRow && !on && !together([...lit, label]));
     });
   }
+  // Topics add up. A label that shares no paper with the choice starts a new one.
+  function choose(label) {
+    if (lit.includes(label)) return light(lit.filter((other) => other !== label));
+    const more = [...lit, label];
+    const add = more.every((other) => other.dataset.topic) && together(more);
+    return light(add ? more : [label]);
+  }
   labels.forEach((label) => label.addEventListener('click', () => {
-    light(only === label.dataset.area ? null : label.dataset.area);
+    choose(label);
     setMap(true);
     showPanel();
   }));
