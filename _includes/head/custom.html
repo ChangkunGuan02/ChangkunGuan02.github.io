@@ -2,13 +2,20 @@
 
 <!-- start custom head snippets -->
 
-<!-- The landscape follows the season (northern half of the world). ?season=summer at the end of the address shows another one. -->
+<!-- The landscape shows the season in Atlanta (data-home), where I live. Visitors can choose another one for their
+     visit (see assets/js/season.js), and ?season=summer at the end of the address shows one directly. -->
 <script>
   (function () {
     var seasons = ['winter', 'spring', 'summer', 'autumn'];
     var asked = (/[?&]season=(\w+)/.exec(window.location.search) || [])[1];
-    var today = seasons[Math.floor(((new Date().getMonth() + 1) % 12) / 3)];
-    document.documentElement.setAttribute('data-season', seasons.indexOf(asked) < 0 ? today : asked);
+    var month = new Date().getMonth() + 1;
+    try {
+      month = new Date().toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric' });
+      asked = asked || sessionStorage.getItem('season');
+    } catch (e) { /* an old or very strict browser: the month of its own clock */ }
+    var home = seasons[Math.floor((month % 12) / 3)];
+    document.documentElement.setAttribute('data-home', home);
+    document.documentElement.setAttribute('data-season', seasons.indexOf(asked) < 0 ? home : asked);
   }());
 </script>
 

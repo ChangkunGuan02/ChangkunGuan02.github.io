@@ -4,41 +4,43 @@
    Every tree has its own random speed, strength and rhythm, and gusts roll over
    the land, so no two trees move alike. */
 
-// What changes with the season. The page picks it from the date (see _includes/head/custom.html).
+// What changes with the season. The page picks it, or the visitor (see _includes/head/custom.html).
 // bright: how sunny the meadow and the plants look compared with their pictures.
 // wood: light on the lower branches in the middle of a wood; snow makes it brighter.
 // tint: how much the plants differ in colour; snow is white on all of them.
+// phoneSky: the first screen of a phone is almost only sky, so there the sky shows the season, too.
+// falling: what is in the air, and how many more fly by when a visitor has just chosen this season (gust).
 export const SEASONS = {
   winter: {
     sky: ['#4a92dc', '#9dcaf0', '#e3f0fa'], haze: '#dbe9f8',
     sun: ['#fff0dc', 3.3], air: ['#c9defa', '#dfe9f6', 1.45],
     sway: 0.85, flutter: 0.2, waves: 0, sparkle: 1,
     tufts: 0.05,
-    clumps: 90, falling: { kind: 'snow', count: 230 },
+    clumps: 90, falling: { kind: 'snow', count: 230, gust: 700 },
     shadow: 0.72, wood: 0.76, tint: 0.04, pale: '#dfe5ec', bright: [1.06, 1.05],
   },
   spring: {
-    sky: ['#58a0e4', '#abd4f4', '#e6f3fb'], haze: '#dcebf7',
+    sky: ['#58a0e4', '#abd4f4', '#e6f3fb'], phoneSky: ['#56aee6', '#b2dff3', '#e9f6f4'], haze: '#dcebf7',
     sun: ['#fff0d6', 3.4], air: ['#cfe3f8', '#a9b98a', 1.3],
     sway: 1, flutter: 0.9, waves: 0.13, sparkle: 0,
     tufts: 0.8,
-    clumps: 420, falling: { kind: 'petal', count: 46 },
+    clumps: 420, falling: { kind: 'petal', count: 46, gust: 170 },
     shadow: 0.8, wood: 0.5, tint: 0.14, pale: '#bccb9f', bright: [1.16, 1.1],
   },
   summer: {
-    sky: ['#4b96e0', '#a3d0f3', '#e4f1f9'], haze: '#d8e8f5',
+    sky: ['#4b96e0', '#a3d0f3', '#e4f1f9'], phoneSky: ['#2b80dc', '#6fb5f1', '#dcecf8'], haze: '#d8e8f5',
     sun: ['#fff0d2', 3.5], air: ['#cbe0f7', '#a3b27f', 1.25],
     sway: 1, flutter: 1, waves: 0.14, sparkle: 0,
     tufts: 1,
-    clumps: 320, falling: { kind: 'seed', count: 16 },
+    clumps: 320, falling: { kind: 'seed', count: 16, gust: 110 },
     shadow: 0.82, wood: 0.48, tint: 0.14, pale: '#b4c49b', bright: [1.24, 1.16],
   },
   autumn: {
-    sky: ['#5598dc', '#aed0ec', '#f0f0ea'], haze: '#e2e8ec',
+    sky: ['#5598dc', '#aed0ec', '#f0f0ea'], phoneSky: ['#5f9dda', '#d3dfe0', '#ffe0a8'], haze: '#e2e8ec',
     sun: ['#ffe8c2', 3.5], air: ['#d2e0ef', '#b8a981', 1.25],
     sway: 1.15, flutter: 0.9, waves: 0.17, sparkle: 0,
     tufts: 1,
-    clumps: 200, falling: { kind: 'leaf', count: 40 },
+    clumps: 200, falling: { kind: 'leaf', count: 40, gust: 150 },
     shadow: 0.8, wood: 0.5, tint: 0.14, pale: '#cfc09a', bright: [1.2, 1.1],
   },
 };
@@ -173,9 +175,11 @@ export async function createNature(THREE, renderer, season, small) {
   })();
 
   const flat = (hex) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace);   // shown exactly as written
+  const sky = (small && now.phoneSky) || now.sky;
   const shared = {
     time: { value: 40 },
     breeze: { value: 1 },
+    gust: { value: 0 },            // 1 = this season has just been chosen, then slowly back to 0
     moving: { value: 0 },          // 1 = the camera goes up or down, less = it follows the walk, 0 = it rests
     patches: { value: patches },
     hazeColor: { value: flat(now.haze) },
@@ -200,7 +204,7 @@ float cloudShade(vec2 place) {
     depthWrite: false,
     uniforms: {
       ...view, time: shared.time, patches: shared.patches, mountains: { value: mountains }, clouds: { value: clouds },
-      top: { value: flat(now.sky[0]) }, middle: { value: flat(now.sky[1]) }, low: { value: flat(now.sky[2]) },
+      top: { value: flat(sky[0]) }, middle: { value: flat(sky[1]) }, low: { value: flat(sky[2]) },
     },
     vertexShader: /* glsl */`
 varying vec2 at;
@@ -450,9 +454,9 @@ void main() {
 
   // Road and road side. Their edges crumble along the stones of the picture.
   // Each corner of the strip knows its distance to the edge ("rim").
-  function surface(map, { soft, rough, fine, plain, color = '#ffffff', painted = false }) {
+  function surface(map, { soft, rough, fine, plain, color = '#ffffff', painted = false, snowed = false }) {
     const m = new THREE.MeshLambertMaterial({ map, color, transparent: true, toneMapped: false });
-    m.customProgramCacheKey = () => [soft, rough, fine, plain, painted].join();      // the numbers are part of the program
+    m.customProgramCacheKey = () => [soft, rough, fine, plain, painted, snowed].join();      // the numbers are part of the program
     m.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, shared);
       shader.vertexShader = shader.vertexShader
@@ -473,6 +477,13 @@ ${painted ? /* glsl */`
   vec2 cover = clamp((inside + (rub - 0.85) * 0.02 * fine) / pixel + 0.5, 0.0, 1.0);
   float worn = mix(0.94, smoothstep(0.42, 0.74, rub), fine * 0.8);
   stones = mix(stones, vec3(0.86, 0.84, 0.76) * mix(1.0, clamp(0.45 + 0.55 * grain, 0.6, 1.15), fine), cover.x * cover.y * worn);` : ''}
+${snowed ? /* glsl */`
+  // A thin layer of blown snow for the sled. The asphalt shows through in patches,
+  // and more of it from far away, where the road has to stand out from the white land.
+  float drift = texture2D(patches, vPlace * vec2(0.09, 0.15) + 0.4).r * 0.55 + texture2D(patches, vPlace * vec2(0.5, 0.8)).g * 0.45;
+  float layer = smoothstep(0.36, 0.6, drift);
+  layer *= mix(0.75, 0.3, smoothstep(30.0, 90.0, vViewPosition.z));
+  stones = mix(stones, vec3(0.6, 0.67, 0.76) * (0.88 + 0.24 * texture2D(patches, vPlace * 3.1).g), layer);` : ''}
   float crumb = texture2D(patches, vPlace * ${(0.23 * fine).toFixed(3)}).g - 0.5 + (texture2D(patches, vPlace * ${(0.9 * fine).toFixed(3)}).g - 0.5) * 0.6;
   diffuseColor.rgb *= stones * cloudShade(vPlace);
   diffuseColor.a *= smoothstep(0.0, ${soft.toFixed(3)}, vRim + crumb * ${rough.toFixed(3)} - ${(rough * 0.3).toFixed(3)});`);
@@ -483,8 +494,9 @@ ${painted ? /* glsl */`
   /* The pond: ice with cracks and drifts of snow in winter, otherwise water with ripples.
      Each corner knows its distance to the shore, and to the bank opposite the reader. */
   const water = new THREE.MeshLambertMaterial({ toneMapped: false, transparent: true, depthWrite: false });
+  water.customProgramCacheKey = () => `pond ${season === 'winter'}`;       // ice and water are two programs
   water.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared, { skyColor: { value: new THREE.Color(now.sky[1]) }, skyLow: { value: new THREE.Color(now.sky[2]) }, gravel: { value: verge } });
+    Object.assign(shader.uniforms, shared, { skyColor: { value: new THREE.Color(sky[1]) }, skyLow: { value: new THREE.Color(sky[2]) }, gravel: { value: verge } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 shore;\nvarying vec2 vShore;\nvarying vec2 vPlace;\nvarying vec3 vEye;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShore = shore;\nvPlace = position.xz;\nvEye = cameraPosition - position;');
@@ -598,9 +610,11 @@ gl_Position = projectionMatrix * mvPosition;`);
   };
 
   /* ---------- What the wind carries through the air: snow, petals, seeds or leaves ---------- */
+  // Many more of them blow over the page when a visitor chooses this season.
   const falling = (() => {
-    const { kind, count } = now.falling;
-    const n = small ? Math.round(count * 0.4) : count;
+    const { kind, count, gust } = now.falling;
+    const usual = small ? Math.round(count * 0.4) : count;
+    const n = usual + (small ? Math.round(gust * 0.4) : gust);
     const g = new THREE.InstancedBufferGeometry();
     const quad = new THREE.PlaneGeometry(1, 1);
     g.index = quad.index;
@@ -620,14 +634,16 @@ gl_Position = projectionMatrix * mvPosition;`);
       premultipliedAlpha: true,
       depthTest: false,
       depthWrite: false,
-      uniforms: { time: shared.time, page: view.page, picture: { value: bits } },
+      uniforms: { time: shared.time, gust: shared.gust, page: view.page, picture: { value: bits } },
       vertexShader: /* glsl */`
 attribute vec4 own;
 uniform vec2 page;
 uniform float time;
+uniform float gust;
 varying vec2 at;
 varying float fade;
 void main() {
+  float extra = step(${usual}.0, float(gl_InstanceID));      // 1 = only comes with the gust
   float near = own.z;                               // 1 = close to the reader: larger and faster
   float pace = 0.55 + 0.9 * near;
   float t = time * pace;
@@ -635,8 +651,10 @@ void main() {
   vec2 p = own.xy * page + vec2(${speed[1].toFixed(1)}, ${speed[0].toFixed(1)}) * t;
   p.x += sin(t * 0.9 + turn) * 26.0 + sin(t * 0.37 + turn * 3.0) * 40.0;
   p.y += sin(t * 1.3 + turn * 2.0) * 9.0;
+  p += extra * (1.0 - gust * gust) * vec2(520.0, 60.0) * pace;
   p = mod(p, page + 60.0) - 30.0;
   float size = ${wide[0].toFixed(1)} + ${wide[1].toFixed(1)} * near * near;
+  size *= mix(1.0, smoothstep(0.0, 0.4, gust), extra);
   ${kind === 'snow' ? 'vec2 q = position.xy * size * 2.0;' : /* glsl */`
   float spin = turn * 5.0 + t * (own.w - 0.5) * ${kind === 'seed' ? '0.4' : '2.4'};
   vec2 q = position.xy * size * 1.6;
@@ -683,11 +701,18 @@ void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, up); }`,
   fade.frustumCulled = false;
   fade.renderOrder = 20;
 
+  const road = surface(asphalt, { ...(season === 'winter' ? { soft: 0.1, rough: 0.3, snowed: true } : { soft: 0.05, rough: 0.14 }), fine: 2.6, plain: 0.3, painted: true });
+  const roadside = surface(verge, { soft: 0.12, rough: 0.5, fine: 1, plain: 0.8, color: sunny });
+  const pictures = [mountains, clouds, plants, bits, far, near, asphalt, verge, patches].filter(Boolean);
+  // Frees the memory of the graphics chip when another season takes over.
+  function dispose() {
+    [backdrop, falling, fade].forEach((o) => { o.geometry.dispose(); o.material.dispose(); });
+    [...pictures, card, cardMaterial, shadowMaterial, land, road, roadside, water, blade].forEach((o) => o.dispose());
+  }
+
   return {
-    now, shared, fitSky, placePeaks, plant,
+    season, now, shared, fitSky, placePeaks, plant, pictures, dispose,
     backdrop, falling, fade,
-    grass, land, water, blade,
-    asphalt: surface(asphalt, { ...(season === 'winter' ? { soft: 0.1, rough: 0.3 } : { soft: 0.05, rough: 0.14 }), fine: 2.6, plain: 0.3, painted: true }),
-    verge: surface(verge, { soft: 0.12, rough: 0.5, fine: 1, plain: 0.8, color: sunny }),
+    grass, land, water, blade, asphalt: road, verge: roadside,
   };
 }

@@ -1,0 +1,119 @@
+/* ==========================================================================
+   Season switch at the right end of the menu bar, on every page
+   It says that the season follows Atlanta and lets visitors choose another
+   one (see _includes/season.html and assets/js/season.js).
+   ========================================================================== */
+
+/* The menu links get the room beside the switch; links without room go to the fold-out menu */
+.masthead__menu {
+  display: flex;
+  align-items: center;
+
+  .greedy-nav { flex: 1 1 0; min-width: 0; }
+}
+
+.season {
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin: 0 -12px 0 16px;             /* the last word ends where the page ends */
+  color: #46525d;
+
+  button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: inherit;
+    font: 400 15px/1.2 $sans-serif-narrow;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;      /* the gold line answers the finger */
+
+    /* A gold line under the chosen season, like under the menu links */
+    &::after {
+      content: "";
+      position: absolute;
+      right: 12px;
+      bottom: 3px;
+      left: 12px;
+      height: 3px;
+      border-radius: 3px;
+      background: $gt-gold;
+      opacity: 0.55;
+      transform: scaleX(0);
+      transition: transform 0.25s, opacity 0.25s;
+    }
+
+    &:hover { color: $gt-navy; }
+    &:hover::after { transform: none; }
+    &:focus-visible { outline: 3px solid $gt-gold; }
+
+    &[aria-pressed="true"] { color: $gt-navy; font-weight: 700; }
+    &[aria-pressed="true"]::after { opacity: 1; transform: none; }
+  }
+
+  i { width: 1.15em; text-align: center; }      /* nothing moves when the icons arrive */
+
+  @each $season, $color in (winter: #2f7fc1, spring: #43862a, summer: #ba6900, autumn: #b84a1f) {
+    [value="#{$season}"][aria-pressed="true"] i { color: $color; }
+  }
+
+  /* Until the chosen landscape is loaded, its icon breathes */
+  @media (prefers-reduced-motion: no-preference) {
+    .is-loading i { animation: season-loading 0.7s ease-in-out infinite alternate; }
+  }
+}
+
+@keyframes season-loading { to { opacity: 0.35; } }
+
+.season__say { margin: 0 20px 0 0; font-size: 15px; line-height: 1.2; text-align: right; }
+.season__choices { display: flex; flex: none; }
+
+/* Without JavaScript there is nothing to choose */
+html:not([data-season]) .season { display: none; }
+
+/* Small laptops: the sentence in two lines */
+@media (max-width: 1279px) {
+  .season__say {
+    font-size: 14px;
+    line-height: 1.3;
+
+    span { display: block; white-space: nowrap; }
+  }
+  .season button { font-size: 14px; }
+}
+
+/* Tablets: the names stand below the icons */
+@media (max-width: 924px) {
+  .season {
+    margin-right: -5px;
+
+    button { flex-direction: column; gap: 3px; min-width: 52px; min-height: 44px; padding: 0 5px 2px; font-weight: 500; font-size: 12px; }
+    button::after { right: 4px; bottom: 0; left: 4px; }
+    i { font-size: 16px; }
+  }
+  .season__say { margin-right: 14px; font-size: 13px; }
+}
+
+/* Phones: a second row in the bar, the gold mark grows out of the gold edge of the bar */
+@media (max-width: 639px) {
+  .masthead__inner-wrap { padding-top: 8px; padding-bottom: 0; }
+  .masthead__menu { flex-wrap: wrap; }
+  .masthead__menu .greedy-nav { flex-basis: 100%; }
+  .masthead__menu .visible-links a::after { content: ""; position: absolute; top: 0; right: -12px; bottom: 0; left: -12px; }      /* easier to hit */
+  .season { flex-basis: 100%; margin-left: 0; }
+  .season__say { flex: none; margin: 0 clamp(8px, 2.2vw, 16px) 7px 0; font-size: clamp(11.5px, 3.62vw, 13px); text-align: left; }
+  .season__choices { flex: 1 1 232px; max-width: 320px; }
+  .season button { flex: 1 1 0; min-width: 0; min-height: 50px; padding: 0 0 8px; font-size: clamp(10px, 3.2vw, 12.5px); }
+  .season button::after { right: 4%; left: 4%; height: 4px; border-radius: 4px 4px 0 0; }
+}
+
+/* The new season fades in over the whole page (season.js takes care of clicks in the meantime) */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 0.9s; }

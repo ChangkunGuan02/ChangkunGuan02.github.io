@@ -1,0 +1,12 @@
+{%- comment %} Which season the landscape shows, and a way to choose another one (see assets/js/season.js) {% endcomment -%}
+{% include base_path %}
+<div class="season" role="group" aria-label="Season of the landscape">
+  <p class="season__say" aria-live="polite"><span>The season matches</span> <span>Atlanta, where I live.</span></p>
+  <div class="season__choices">
+    <button type="button" value="winter" aria-pressed="false"><i class="fas fa-snowflake" aria-hidden="true"></i>Winter</button>
+    <button type="button" value="spring" aria-pressed="false"><i class="fas fa-seedling" aria-hidden="true"></i>Spring</button>
+    <button type="button" value="summer" aria-pressed="false"><i class="fas fa-sun" aria-hidden="true"></i>Summer</button>
+    <button type="button" value="autumn" aria-pressed="false"><i class="fas fa-leaf" aria-hidden="true"></i>Autumn</button>
+  </div>
+</div>
+<script src="{{ base_path }}/assets/js/season.js?v={{ site.time | date: '%s' }}"></script>

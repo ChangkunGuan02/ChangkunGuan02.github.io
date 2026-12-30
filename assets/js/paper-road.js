@@ -1,13 +1,14 @@
 /* 3D road with all papers. Its landscape is the background of the whole front
    page: sky and mountains behind the text, the road below it. The landscape
    follows the season and moves in the wind (see paper-road-nature.js).
-   A small figure walks a road from the first paper to the newest one.
+   A small figure walks a road from the first paper to the newest one. To a paper
+   far away it takes a ride, another one in every season (see paper-road-rides.js).
    Every paper has its own branch, with a house and a sign that always turns to
    the reader. If 3D is not available, the section hides itself and the list
    of papers below it opens instead. */
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
-const NATURE_URL = new URL(`paper-road-nature.js${new URL(import.meta.url).search}`, import.meta.url);
+const load = (name) => import(new URL(`paper-road-${name}.js${new URL(import.meta.url).search}`, import.meta.url));
 
 // Gives up after some seconds, so a blocked library or picture does not leave "Loading" on the page.
 const inTime = (work, seconds, what) => Promise.race([work, new Promise((_, reject) => {
@@ -16,7 +17,7 @@ const inTime = (work, seconds, what) => Promise.race([work, new Promise((_, reje
 
 const root = document.getElementById('paper-road');
 if (root) {
-  inTime(Promise.all([import(THREE_URL), import(NATURE_URL)]), 10, '3D library').then(start).catch((err) => {
+  inTime(Promise.all([import(THREE_URL), load('nature'), load('rides')]), 10, '3D library').then(start).catch((err) => {
     console.warn('3D road not available:', err);
     root.hidden = true;
     document.body.classList.remove('road-page');
@@ -25,7 +26,7 @@ if (root) {
   });
 }
 
-async function start([THREE, { createNature, PLANTS, SUN }]) {
+async function start([THREE, { createNature, PLANTS, SUN }, { createRide }]) {
   const data = JSON.parse(document.getElementById('paper-road-data').textContent);
   const papers = data.papers;
   const areas = Object.fromEntries(data.areas.map((a) => [a.key, a]));
@@ -87,9 +88,14 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
   renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
-  const season = document.documentElement.dataset.season || 'summer';
   const phone = Math.min(window.screen.width, window.screen.height) < 600;       // gets smaller pictures
-  const nature = await inTime(createNature(THREE, renderer, season, phone), 40, 'pictures of the landscape');
+  const landscape = (season) => inTime(createNature(THREE, renderer, season, phone), 40, 'pictures of the landscape');
+  const seasonNow = () => document.documentElement.dataset.season;
+  let nature = await landscape(seasonNow());
+  while (nature.season !== seasonNow()) {        // the visitor has chosen another one in the meantime
+    nature.dispose();
+    nature = await landscape(seasonNow());
+  }
   const PALE = new THREE.Color(nature.now.pale);
   const HAZE = new THREE.Color().setHex(0xdfe9f3, THREE.LinearSRGBColorSpace);      // mixed as it looks, not as light
   stage.textContent = '';
@@ -106,6 +112,8 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
   let facing = Math.PI / 2;
   let pose = 1;                  // 1 = one arm up towards the sign, 0 = walking
   let stride = 0;                // how far the legs swing
+  let speed = 0;                 // of a ride: 0 = it stands, 1 = the middle of a usual trip
+  let room = 0;                  // for a trailer that comes nearer to the reader than the figure, in the bends
   let walk = null;
   let map = 1;                   // 1 = whole road, 0 = next to the figure
   let mapGoal = 1;
@@ -452,7 +460,7 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
   })();
 
   /* ---------- The walking figure: a little pig hero, dressed like the picture above it ---------- */
-  function pigHero() {
+  function pigHero(season) {
     const paint = (color, roughness = 0.65) => new THREE.MeshStandardMaterial({ color, roughness });
     const skin = paint('#f2989f');
     const rosy = paint('#e2707e');
@@ -518,7 +526,7 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
     });
     part(ball, paint('#ee8590'), [0, 1.51, 0.51], [0.19, 0.135, 0.13]);
     part(new THREE.TorusGeometry(0.2, 0.02, 8, 28, 2), black, [0, 1.5, 0.47], undefined, [0.3, 0, Math.PI * 1.5 - 1]);
-    return { me, legs, arms, ...dress({ part, ball, legs, arms, me, lens }) };
+    return { me, legs, arms, ...dress(season, { part, ball, legs, arms, me, lens }) };
   }
 
   /* ---------- Its clothes: warm in winter, flowers in spring, a straw hat in summer, a beret in autumn ---------- */
@@ -556,7 +564,7 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
     return wools[pattern];
   }
 
-  function dress({ part, ball, legs, arms, me, lens }) {
+  function dress(season, { part, ball, legs, arms, me, lens }) {
     const paint = (color, roughness = 0.9) => new THREE.MeshStandardMaterial({ color, roughness });
     const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
     const lying = [Math.PI / 2, 0, 0];
@@ -729,70 +737,6 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
     return { flow, top };
   }
 
-  /* ---------- Its little open car, for long trips ---------- */
-  function pigCar() {
-    const paint = (color, roughness = 0.4) => new THREE.MeshStandardMaterial({ color, roughness });
-    const body = paint('#f5bd2e');
-    const cream = paint('#fff4d8');
-    const dark = paint('#2b2a30', 0.8);
-    const white = paint('#ffffff', 0.3);
-    const pink = paint('#f0909a', 0.6);
-    const rosy = paint('#cf5a6a', 0.6);
-    const silver = new THREE.MeshStandardMaterial({ color: '#cfd4da', roughness: 0.3, metalness: 0.3 });
-    const glass = new THREE.MeshStandardMaterial({ color: '#d8f0fa', roughness: 0.1, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
-    const car = new THREE.Group();
-    function part(geometry, material, [x, y, z], [sx, sy, sz] = [1, 1, 1], [rx, ry, rz] = [0, 0, 0], parent = car) {
-      const m = new THREE.Mesh(geometry, material);
-      m.position.set(x, y, z);
-      m.scale.set(sx, sy, sz);
-      m.rotation.set(rx, ry, rz);
-      m.castShadow = material !== glass;
-      m.receiveShadow = true;
-      parent.add(m);
-      return m;
-    }
-    const ball = new THREE.SphereGeometry(1, 32, 24);
-
-    // Round body, open at the top, with a bonnet and a boot.
-    part(block(1.36, 0.52, 2.5, 0.24, 0.2), body, [0, 0.5, 0]);
-    part(ball, body, [0, 0.64, 0.82], [0.6, 0.27, 0.52]);
-    part(ball, body, [0, 0.66, -0.84], [0.6, 0.27, 0.46]);
-    part(ball, dark, [0, 0.74, -0.05], [0.56, 0.07, 0.56]);
-    part(new THREE.TorusGeometry(0.58, 0.075, 12, 40), cream, [0, 0.78, -0.05], undefined, [Math.PI / 2, 0, 0]);
-    part(block(1.02, 0.42, 0.04, 0.17), glass, [0, 1.0, 0.56], undefined, [-0.32, 0, 0]);
-    part(new THREE.TorusGeometry(0.17, 0.03, 8, 24), dark, [0, 0.98, 0.42], undefined, [-0.5, 0, 0]);
-
-    // A friendly face: headlight eyes, a pig nose and a bumper.
-    [-1, 1].forEach((k) => {
-      part(ball, white, [k * 0.4, 0.72, 1.14], [0.18, 0.18, 0.12]);
-      part(ball, dark, [k * 0.38, 0.72, 1.235], [0.085, 0.1, 0.04]);
-      part(ball, white, [k * 0.38 + 0.03, 0.765, 1.27], [0.03, 0.03, 0.02]);
-      part(ball, rosy, [k * 0.06, 0.56, 1.4], [0.03, 0.045, 0.02]);
-      part(ball, paint('#d63a30'), [k * 0.45, 0.6, -1.22], [0.1, 0.08, 0.05]);
-    });
-    part(ball, pink, [0, 0.56, 1.29], [0.18, 0.125, 0.12]);
-    [1.28, -1.28].forEach((z) => part(new THREE.CapsuleGeometry(0.065, 1.0, 6, 14), silver, [0, 0.33, z], undefined, [0, 0, Math.PI / 2]));
-
-    const wheels = [[-1, 0.78], [1, 0.78], [-1, -0.78], [1, -0.78]].map(([k, z]) => {
-      const wheel = new THREE.Group();
-      wheel.position.set(k * 0.64, 0.29, z);
-      car.add(wheel);
-      part(new THREE.CylinderGeometry(0.29, 0.29, 0.22, 32), dark, [0, 0, 0], undefined, [0, 0, Math.PI / 2], wheel);
-      part(ball, cream, [k * 0.1, 0, 0], [0.05, 0.18, 0.18], undefined, wheel);
-      [0, 1, 2].forEach((i) => {
-        const a = (i / 3) * Math.PI * 2;
-        part(ball, body, [k * 0.14, Math.cos(a) * 0.1, Math.sin(a) * 0.1], [0.025, 0.04, 0.04], undefined, wheel);
-      });
-      part(new THREE.TorusGeometry(0.33, 0.07, 10, 24, Math.PI), body, [k * 0.64, 0.31, z], undefined, [0, Math.PI / 2, 0]);
-      return wheel;
-    });
-    if (season === 'winter') {
-      part(ball, snow, [0, 0.845, 0.86], [0.4, 0.09, 0.32]);
-      part(ball, snow, [0, 0.86, -0.86], [0.42, 0.09, 0.3]);
-    }
-    return { car, wheels };
-  }
-
   // The picture on the pin above the figure.
   const photo = new Image();
   const portrait = canvasTexture(512, 608, (ctx) => {
@@ -829,7 +773,7 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
   });
 
   /* ---------- Building the landscape ---------- */
-  function build(narrow) {
+  function build(narrow, nature) {
     const plan = layout(narrow);
     const { spots, path, length } = plan;
     const ROAD = narrow ? 1.45 : 1.9;
@@ -837,7 +781,7 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
     const startAt = Math.max(1, spots[0].at - (narrow ? 2.6 : 4.4));
     seed = 7;
 
-    const { now } = nature;
+    const { now, season } = nature;
     const scene = new THREE.Scene();
     scene.add(nature.backdrop, nature.falling, nature.fade);
     scene.fog = new THREE.Fog(now.haze, 1, 1000);
@@ -1188,7 +1132,7 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
       const wash = { value: 1 };
       const far = { value: 0 };
       mesh(board, [front(signTextures[i], wash, far), color], sign, 0, SIGN_H / 2, 0);
-      sign.userData = { lit: 1, wash, far, paints: area ? [color] : [], full: color.color.clone() };
+      sign.userData = { lit: shown(paper) ? 1 : 0, wash, far, paints: area ? [color] : [], full: color.color.clone() };
       const posts = new THREE.Group();
       g.add(posts);
       [-1.5, 1.5].forEach((x) => mesh(new THREE.CylinderGeometry(0.07, 0.07, low + 0.06, 12), mats.post, posts, x, (low + 0.06) / 2, back - 0.05));
@@ -1250,15 +1194,16 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
     }
 
     /* The figure */
-    const { me, legs, arms, flow, top } = pigHero();
+    const { me, legs, arms, flow, top } = pigHero(season);
     scene.add(me);
-    const { car, wheels } = pigCar();
-    car.visible = false;
-    scene.add(car);
-    const smoke = [0, 1, 2, 3].map(() => {
-      const puff = mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, transparent: true }), scene);
+    // What it rides on long trips. Dogs and trailers follow the road on their own.
+    const ride = createRide(season, { THREE, block, rounded, merge, knit, snow, pumpkin });
+    ride.parts = [{ group: ride.body, ahead: 0 }, ...ride.others];
+    [me, ...ride.parts.map(({ group }) => group)].forEach((o) => { o.rotation.order = 'YXZ'; });      // first tilt, then turn
+    scene.add(...ride.parts.map(({ group }) => group));
+    const smoke = (ride.puffs ? [0, 1, 2, 3] : []).map(() => {
+      const puff = mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshStandardMaterial({ color: ride.puffs.color, roughness: 1, transparent: true }), scene);
       puff.castShadow = false;
-      puff.visible = false;
       return puff;
     });
 
@@ -1268,7 +1213,7 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
     pin.center.set(0.5, 0);
     scene.add(pin);
 
-    return { narrow, plan, spots, stand, startAt, scene, sun, signs, me, legs, arms, flow, top, car, wheels, smoke, pin, box3, wood, upClose, mapEye: new THREE.Vector3(), mapLook: new THREE.Vector3() };
+    return { narrow, plan, spots, stand, startAt, scene, sun, signs, me, legs, arms, flow, top, ride, smoke, pin, box3, wood, upClose, mapEye: new THREE.Vector3(), mapLook: new THREE.Vector3() };
   }
 
   /* ---------- Cameras ---------- */
@@ -1283,23 +1228,33 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
   // Sideways step of the camera, so road and house are both in the picture.
   const lean = (i) => (i < 0 ? 0 : (world.spots[i].plot.x - world.spots[i].road.x) * (world.narrow ? 0.6 : 0.73));
   const sideways = () => (walk ? mix(walk.leanFrom, walk.leanTo, smooth(walk.t)) : lean(current));
-  // On a drive it steps back to show the car and the road: 0 = not at all, 1 = as far as it goes.
+  // On a ride it steps back to show more of the road: 0 = not at all, 1 = as far as it goes.
+  const underWay = (end = 2.6) => (walk.drive ? smooth(clamp01(walk.t * 2.6)) * smooth(clamp01((1 - walk.t) * end)) : 0);
+  const stillOld = () => 1 - smooth(clamp01(walk.t * 2.2));      // what is left of the trip before this one
   function stepBack() {
-    if (!walk) return 0;
-    const ride = walk.drive ? smooth(clamp01(walk.t * 2.6)) * smooth(clamp01((1 - walk.t) * 2.6)) : 0;
-    return 1 - (1 - ride) * (1 - walk.back * (1 - smooth(clamp01(walk.t * 2.2))));
+    return walk ? 1 - (1 - underWay()) * (1 - walk.back * stillOld()) : 0;
+  }
+  // It looks this far ahead along the road: at rest to the next branch, on a ride to where it goes.
+  function lookAhead() {
+    const { stand, ride } = world;
+    if (!walk) return stand;
+    const far = walk.to - walk.from;
+    const goal = (stand + ride.reach) * Math.sign(far);
+    // On a short trip back it turns to the branch early, or the view would slide past it and return.
+    const end = Math.min(2.6, Math.sqrt(Math.abs(far / (goal - stand || 1))));
+    return mix(mix(stand, goal, underWay(end)), walk.ahead, stillOld());
   }
 
   function placeCamera() {
-    const { plan, stand, mapEye, mapLook } = world;
-    const p = plan.at(here + stand);
+    const { plan, mapEye, mapLook } = world;
+    const p = plan.at(here + lookAhead());
     const side = sideways();
     if (world.narrow) eye.set(p.x + side, 7, p.z + 10.5);
     else eye.set(p.x + side, 4.5, p.z + 5.7);
     look.set(p.x + side, world.narrow ? 1.4 : 1.1, p.z - 2.6);
     const back = stepBack();
     eye.y += 3.4 * back;
-    eye.z += 3.6 * back;
+    eye.z += (world.narrow ? 3.6 : 3.6 + room) * back;
     const m = smooth(map);
     world.upClose.forEach((o) => { o.visible = map < 0.7; });   // too small to see from far away
     world.wood.userData.sort(yaw);
@@ -1402,19 +1357,31 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
     }
   }
 
-  // 0 = on foot, 1 = in the car (slightly more while the car pops up).
-  function inCar() {
+  // 0 = on foot, 1 = on the ride of the season (slightly more while it pops up).
+  function riding() {
     if (!walk || !walk.drive) return 0;
-    const t = clamp01(Math.min(walk.riding ? 1 : walk.t / 0.09, (1 - walk.t) / 0.07));
+    const t = clamp01(Math.min(walk.mounted ? 1 : walk.t / 0.09, (1 - walk.t) / 0.07));
     return t * (1 + 0.35 * Math.sin(t * Math.PI));
   }
 
+  const heading = () => Math.sign(walk.to - walk.from) || 1;      // 1 = towards the newest paper, -1 = back
+  function course(place) {                                         // the direction of travel there
+    const t = world.plan.along(place);
+    return Math.atan2(t.x * heading(), t.z * heading());
+  }
+
   function placeFigure() {
-    const { plan, me, legs, arms, flow, top, car, wheels, smoke, pin } = world;
-    const ride = inCar();
+    const { plan, me, legs, arms, flow, top, ride, smoke, pin } = world;
+    const on = riding();
+    const up = Math.min(1, on);
     const p = plan.at(here);
     me.position.set(p.x, 0.03 + Math.abs(Math.sin(here * 2.6)) * 0.06 * stride, p.z);
-    me.rotation.y = facing;
+    me.rotation.set(0, facing, 0);
+    [...legs, ...arms].forEach((limb) => {
+      limb.rotation.set(0, 0, 0);
+      limb.scale.setScalar(1);
+      limb.visible = true;
+    });
     const swing = Math.sin(here * 2.6) * 0.75 * stride;
     legs[0].rotation.x = swing;
     legs[1].rotation.x = -swing;
@@ -1424,35 +1391,37 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
     arms[0].rotation.z = left ? -1.9 * pose : 0;
     arms[1].rotation.z = left ? 0 : 1.9 * pose;
 
-    // Long trips: the car pops up, the pig sits in it, and it leaves small puffs of smoke.
-    car.visible = ride > 0;
-    legs.forEach((leg) => { leg.visible = ride < 0.5; });
-    if (ride > 0) {
-      const way = Math.sign(walk.to - walk.from) || 1;
-      const bounce = Math.sin(here * 2.2) * 0.025;
-      car.position.set(p.x, 0.03 + bounce, p.z);
-      car.rotation.y = facing;
-      car.scale.setScalar(Math.max(0.01, ride));
-      wheels.forEach((wheel) => { wheel.rotation.x = (here * way) / 0.29; });
-      me.position.y = 0.03 + bounce + 0.16 * Math.min(1, ride);
-      arms.forEach((arm, i) => {
-        arm.rotation.x = -1.15 * Math.min(1, ride);
-        arm.rotation.z = (i ? -0.45 : 0.45) * Math.min(1, ride);
+    // Long trips: the ride pops up, the figure gets on, and the car leaves small puffs of smoke.
+    // The ride is already in the first picture, too small to be seen, so that the first trip starts without a pause.
+    if (!world.drawn) ride.parts.forEach(({ group }) => { group.position.copy(p); group.scale.setScalar(0.001); });
+    ride.parts.forEach(({ group }) => { group.visible = on > 0 || !world.drawn; });
+    world.drawn = true;
+    smoke.forEach((puff) => { puff.visible = on > 0.9; });
+    if (on > 0) {
+      const way = heading();
+      // Dogs and trailers follow the road and grow with the ride, as one toy.
+      ride.parts.forEach(({ group, ahead }) => {
+        const at = here + way * ahead;
+        group.position.copy(plan.at(at)).sub(p).multiplyScalar(on).applyAxisAngle(group.up, walk.swing).add(p).setY(0.03);
+        group.rotation.y = ahead ? course(at) + walk.swing : facing;
+        group.scale.setScalar(on);
       });
+      me.position.y = 0.03 + ride.seat * up;
+      ride.move({ up, far: here * way, time: last / 1000, pace: speed, me, legs, arms });
       smoke.forEach((puff, i) => {
+        const { back, high, rise, size, grows, dense } = ride.puffs;
         const age = (here * 0.55 + i / smoke.length) % 1;
         const old = way > 0 ? age : 1 - age;
-        const back = plan.at(here - way * (1.45 + old * 1.5));
-        puff.position.set(back.x, 0.3 + old * 0.55, back.z);
-        puff.scale.setScalar(0.07 + old * 0.17);
-        puff.material.opacity = 0.75 * (1 - old) * Math.min(1, ride);
+        const q = plan.at(here - way * (back + old * 1.5));
+        puff.position.set(q.x, high + old * rise, q.z);
+        puff.scale.setScalar(size + old * grows);
+        puff.material.opacity = dense * (1 - old) * up;
       });
     }
-    smoke.forEach((puff) => { puff.visible = ride > 0.9; });
     const size = mix(world.narrow ? 1.05 : 0.88, 1.9 * grow(p.z), smooth(map));
     pin.scale.set(size, size * (304 / 256), 1);
-    pin.position.set(p.x, top + 0.16 * Math.min(1, ride), p.z);
-    flow(nature.shared.time.value, facing, ride > 0 ? 1 : stride);
+    pin.position.set(p.x, top + ride.seat * up, p.z);
+    flow(nature.shared.time.value, facing, on > 0 ? 1 : stride);
   }
 
   /* ---------- Animation ---------- */
@@ -1502,9 +1471,11 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
     setSharpness();
   }
 
+  const turned = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));      // the same angle, at most half a turn
+  const share = (diff, amount) => diff * Math.min(1, amount / Math.max(1, Math.abs(diff)));      // a big turn takes longer
   function turnToward(goal, amount) {
-    const diff = Math.atan2(Math.sin(goal - facing), Math.cos(goal - facing));
-    facing += diff * Math.min(1, amount);
+    const diff = turned(goal - facing);
+    facing += share(diff, amount);
     return Math.abs(diff) > 0.01;
   }
 
@@ -1523,13 +1494,18 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
     last = now;
     busy = false;
     if (windy()) nature.shared.time.value += dt;
+    nature.shared.gust.value = Math.max(0, nature.shared.gust.value - dt / 4);
 
     if (walk) {
       walk.t = clamp01((now - walk.t0) / walk.time);
+      const before = here;
       here = mix(walk.from, walk.to, smooth(walk.t)) + walk.push * walk.t * (1 - walk.t) ** 2;
-      const t = world.plan.along(here);
-      const way = Math.sign(walk.to - walk.from) || 1;
-      turnToward(Math.atan2(t.x * way, t.z * way), dt * 10);
+      speed += (Math.min(1, Math.abs(here - before) / dt / 19.5) - speed) * Math.min(1, dt * 12);
+      const behind = walk.drive ? world.ride.others.filter(({ ahead }) => ahead < 0) : [];
+      const nearer = Math.max(0, ...behind.map(({ group }) => group.position.z - world.me.position.z));
+      room += (nearer - room) * Math.min(1, dt * 5);
+      turnToward(course(here), dt * 10);
+      walk.swing -= share(walk.swing, dt * 10);
       busy = true;
       if (walk.t === 1) walk = null;
     } else if (current >= 0) {
@@ -1679,7 +1655,7 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
     wake();
   }
 
-  const FAR = 3;                 // from this many papers away, the figure takes the car
+  const FAR = 3;                 // from this many papers away, the figure takes the ride of the season
   const stopAt = (i) => (i < 0 ? world.startAt : world.spots[i].at - world.stand);
 
   function goTo(index) {
@@ -1689,20 +1665,24 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
     const to = stopAt(index);
     const leanFrom = sideways();
     const back = stepBack();
-    const riding = inCar() > 0.5;              // already in the car: stay in it
+    const ahead = lookAhead();
+    const mounted = riding() > 0.5;            // already on the ride: stay there
     const passed = world.spots.filter((_, i) => (stopAt(i) - from) * (stopAt(i) - to) < -0.01).length;
-    const drive = riding || passed >= FAR - 1;
+    const drive = mounted || passed >= FAR - 1;
     current = index;
     if (calm.matches || Math.abs(to - from) < 0.01) {
       here = to;
       walk = null;
     } else {
       const far = Math.abs(to - from);
-      const time = drive ? Math.min(5200, Math.max(riding ? 1500 : 2600, (far / 13) * 1000)) : Math.min(3800, Math.max(900, (far / 5.5) * 1000));
+      const time = drive ? Math.min(5200, Math.max(mounted ? 1500 : 2600, (far / 13) * 1000)) : Math.min(3800, Math.max(900, (far / 5.5) * 1000));
       // On the way already: keep the pace, if it is in the right direction.
       const pace = walk ? (6 * (walk.to - walk.from) * walk.t * (1 - walk.t) + walk.push * (1 - walk.t) * (1 - 3 * walk.t)) / walk.time : 0;
       const push = pace * (to - from) > 0 ? Math.sign(pace) * Math.min(Math.abs(pace) * time, 2.5 * far) : 0;
-      walk = { drive, riding, from, to, leanFrom, leanTo: lean(index), back, push, t: 0, t0: performance.now(), time };
+      // Dogs and trailers cannot turn round at once: they swing round together with the ride.
+      const bend = mounted ? turned(facing - course(here)) - walk.swing : 0;
+      walk = { drive, mounted, from, to, leanFrom, leanTo: lean(index), back, ahead, push, swing: 0, t: 0, t0: performance.now(), time };
+      if (mounted) walk.swing = turned(facing - course(here)) - bend;
     }
     setMap(false);
     showPanel();
@@ -1810,6 +1790,15 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
   const page = root.closest('.page__inner-wrap') || root;
   document.body.classList.add('road-page');     // lifts the text above the picture (see the styles)
   let lastSize = '';
+  function clear({ scene, sun }, { backdrop, falling, fade }) {
+    scene.remove(backdrop, falling, fade);
+    scene.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.isInstancedMesh) o.dispose();
+      if (o.isSkinnedMesh) o.skeleton.dispose();
+    });
+    sun.dispose();
+  }
   function setSharpness() {
     const [wide, tall] = canvas;
     renderer.setPixelRatio(sharp * Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(9000000 / (wide * tall))));
@@ -1828,12 +1817,8 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
     lastSize = size;
     const narrow = w < 600;
     if (!world || world.narrow !== narrow) {
-      if (world) {
-        world.scene.remove(nature.backdrop, nature.falling, nature.fade);
-        world.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
-        world.sun.dispose();
-      }
-      world = build(narrow);
+      if (world) clear(world, nature);
+      world = build(narrow, nature);
       walk = null;
       here = stopAt(current);
     }
@@ -1858,4 +1843,43 @@ async function start([THREE, { createNature, PLANTS, SUN }]) {
   watcher.observe(document.documentElement);
   setMap(true);
   showPanel();
+
+  /* ---------- Another season ---------- */
+  // Everything is made ready while the old landscape goes on. Then season.js shows it, or drops it if the visitor
+  // has changed their mind.
+  async function prepare(season) {
+    const fresh = await landscape(season);
+    const next = build(world.narrow, fresh);
+    await renderer.compileAsync(next.scene, camera);
+    for (const t of fresh.pictures) {                 // one after the other, so the wind does not stop
+      renderer.initTexture(t);
+      await new Promise((done) => { setTimeout(done, 8); });
+    }
+    const drop = (oldWorld, oldNature) => {
+      clear(oldWorld, oldNature);
+      oldNature.dispose();
+    };
+    return {
+      show() {
+        fresh.shared.time.value = nature.shared.time.value;       // the clouds stay where they are
+        fresh.shared.gust.value = 1;
+        drop(world, nature);
+        nature = fresh;
+        world = next;
+        PALE.set(nature.now.pale);
+        lastSize = '';
+        resize();
+      },
+      drop: () => drop(next, fresh),
+    };
+  }
+  document.addEventListener('season', ({ detail }) => detail.parts.push(prepare(detail.season)));
+  // Chosen just before the road was ready, so nobody asked it: it follows on its own.
+  new MutationObserver(async () => {
+    const season = seasonNow();
+    if (season === nature.season) return;
+    const { show, drop } = await prepare(season);
+    if (season === seasonNow() && season !== nature.season) show();
+    else drop();
+  }).observe(document.documentElement, { attributeFilter: ['data-season'] });
 }
